@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vasa Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20d%3D%22M27%208%20H37%20V12%20C37%2015%2036%2017%2038%2020%20C45%2025%2050%2031%2050%2040%20C50%2049%2044%2055%2039%2057%20H25%20C20%2055%2014%2049%2014%2040%20C14%2031%2019%2025%2026%2020%20C28%2017%2027%2015%2027%2012%20Z%22%20fill%3D%22%232f7d69%22/%3E%3Crect%20x%3D%2226%22%20y%3D%222%22%20width%3D%2212%22%20height%3D%224.5%22%20rx%3D%221.2%22%20fill%3D%22%231f1d1a%22/%3E%3C/svg%3E">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a ceramicist; calm, exact (Vasa: vase generator, sibling of Formcast)
+   IDEA a ceramic studio bench: porcelain object on a turntable, plaster-white side table of settings
+   PICTURE the live 3D form, large, with reflection-line, undercut and plaster-mold views
+   COLOUR warm charcoal studio, porcelain white, jade celadon accent, amber for caution, kiln red for undercuts
+   TYPE Figtree throughout, weights for hierarchy
+   LAYOUT laptop: settings column left (360px), viewport fills the rest; phone: viewport on top, settings below */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#161513);--panel:light-dark(#fbfaf7,#1d1c1a);--ink:light-dark(#1f1d1a,#ecE8e1);--mute:light-dark(#6c675f,#a19b91);--line:light-dark(#e2ddd3,#34312d);--soft:light-dark(#efebe3,#26241f);--jade:light-dark(#2f7d69,#5fb59c);--jadeSoft:light-dark(#e1efe9,#1f332c);--amber:#d49a2a;--red:#c8462f;--stage:#22201d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Figtree,system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:360px minmax(0,1fr);height:100%}
+.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100%;overflow:hidden}
+.brand{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
+.brand .logo{width:26px;height:26px;flex:none;margin-right:-4px}
+.brand b{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.brand input{flex:1;border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;font-weight:500;color:var(--mute)}
+.brand input:hover,.brand input:focus{border-color:var(--line);outline:none;color:var(--ink)}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin:0 12px;padding:3px;background:var(--soft);border-radius:9px}
+.tabs button{border:0;background:transparent;padding:7px 2px;border-radius:7px;font-weight:600;font-size:13px;color:var(--mute);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.scroll{overflow-y:auto;flex:1;padding:6px 16px 24px}
+.pane[hidden]{display:none}
+h3{font-size:13px;font-weight:700;margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center}
+h3 small{font-weight:500;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 10px;font-size:12.5px;cursor:pointer}
+.chip:hover{border-color:var(--jade)}
+.chip[aria-pressed=true]{background:var(--jade);border-color:var(--jade);color:#fff}
+.grp{font-size:12px;color:var(--mute);margin:10px 0 5px}
+.row{display:grid;grid-template-columns:118px minmax(0,1fr) 62px;align-items:center;gap:8px;margin:6px 0}
+.row label{font-size:13px;color:var(--ink)}
+.row output{font-variant-numeric:tabular-nums;text-align:right;font-size:12.5px;color:var(--mute);white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--panel);border:2px solid var(--jade);margin-top:-6px}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--panel);border:2px solid var(--jade)}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--jadeSoft)}
+.seg{display:flex;background:var(--soft);border-radius:8px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;border-radius:6px;padding:6px 6px;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 11px;font-weight:600;font-size:13px;cursor:pointer}
+.btn:hover{border-color:var(--jade)}
+.btn.primary{background:var(--jade);border-color:var(--jade);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.note{font-size:12.5px;color:var(--mute);margin:6px 0}
+.warn{font-size:12.5px;background:color-mix(in srgb,var(--amber) 14%,transparent);border-left:3px solid var(--amber);padding:6px 9px;border-radius:4px;margin:8px 0}
+.ok{font-size:12.5px;background:var(--jadeSoft);border-left:3px solid var(--jade);padding:6px 9px;border-radius:4px;margin:8px 0}
+.guess{font-size:11.5px;color:var(--amber);font-weight:600}
+.num{display:flex;align-items:center;gap:6px}
+.num input{width:76px;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 7px;font-size:14px}
+.check{display:flex;gap:8px;align-items:center;margin:7px 0;font-size:13px;cursor:pointer}
+.check input{accent-color:var(--jade);width:16px;height:16px}
+.row.pick{grid-template-columns:118px minmax(0,1fr)}
+.row select{width:100%;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 7px;font-size:14px;font-family:inherit}
+.irr-off{opacity:.45}
+#prof{width:100%;height:230px;display:block;background:var(--soft);border-radius:8px;touch-action:none;cursor:ns-resize}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{font-weight:600;color:var(--mute)}
+tr.pick td{color:var(--jade);font-weight:700}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px}
+.kv span:nth-child(even){font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.lib{display:flex;flex-direction:column;gap:6px}
+.lib div{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.lib div span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib button{border:0;background:transparent;color:var(--jade);font-weight:600;cursor:pointer;padding:4px}
+.sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.vcard{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#22201d;cursor:pointer;padding:0;text-align:left}
+.vcard img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+.vcard .cap{display:flex;justify-content:space-between;align-items:center;gap:4px;background:var(--panel);padding:5px 8px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.vcard[aria-current=true]{border-color:var(--jade);box-shadow:0 0 0 2px var(--jade)}
+.vcard .cap span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vcard .star{border:0;background:transparent;font-size:16px;line-height:1;cursor:pointer;color:var(--mute);padding:2px 4px}
+.vcard .star[aria-pressed=true]{color:var(--amber)}
+.vcard .ph{display:grid;place-items:center;aspect-ratio:4/5;color:#a19b91;font-size:12px}
+.stage{position:relative;background:var(--stage);overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:14px;top:12px;right:14px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;flex-wrap:wrap}
+.hud>*{pointer-events:auto}
+.modes{display:flex;background:rgba(20,19,17,.78);border-radius:9px;padding:3px;gap:2px;backdrop-filter:blur(6px)}
+.modes button{border:0;background:transparent;color:#cfc9bf;padding:7px 11px;border-radius:7px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap}
+.modes button[aria-pressed=true]{background:#f3efe7;color:#1f1d1a}
+.dims{background:rgba(20,19,17,.78);color:#e9e4da;border-radius:9px;padding:7px 11px;font-size:12.5px;font-variant-numeric:tabular-nums;line-height:1.5;backdrop-filter:blur(6px);text-align:right}
+.dims b{color:#fff;font-weight:600}
+.legend{position:absolute;left:14px;bottom:14px;background:rgba(20,19,17,.78);color:#e9e4da;border-radius:9px;padding:9px 12px;font-size:12.5px;max-width:min(440px,calc(100% - 28px));backdrop-filter:blur(6px)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 10px;vertical-align:-1px}
+.legend i:first-child{margin-left:0}
+.legend .big{font-size:20px;font-weight:700;color:#fff}
+.busy{position:absolute;right:14px;bottom:14px;background:rgba(20,19,17,.78);color:#e9e4da;border-radius:9px;padding:7px 11px;font-size:12.5px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#cfc9bf;font-size:15px}
+@media(max-width:820px){body{overflow:auto}.app{grid-template-columns:1fr;grid-template-rows:56vh auto;height:auto}.stage{order:-1;height:56vh;position:sticky;top:0;z-index:2}.side{height:auto;border-right:0}.scroll{overflow:visible}.modes button{padding:6px 8px;font-size:12px}}
+</style>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 8 H37 V12 C37 15 36 17 38 20 C45 25 50 31 50 40 C50 49 44 55 39 57 H25 C20 55 14 49 14 40 C14 31 19 25 26 20 C28 17 27 15 27 12 Z" fill="var(--jade)"/><rect x="26" y="2" width="12" height="4.5" rx="1.2" fill="var(--ink)"/></svg><b>Vasa</b><input id="name" aria-label="Design name" value="Yuhuchun"></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="shape">Shape</button>
+      <button role="tab" aria-selected="false" data-tab="base">Vessel</button>
+      <button role="tab" aria-selected="false" data-tab="mold">Mold</button>
+      <button role="tab" aria-selected="false" data-tab="series">Series</button>
+      <button role="tab" aria-selected="false" data-tab="export">Export</button>
+    </div>
+    <div class="scroll">
+      <section class="pane" id="pane-shape">
+        <h3>Starting forms <small id="famNote"></small></h3>
+        <div id="presets"></div>
+        <div class="btns" style="margin-top:10px">
+          <button class="btn" id="random">Randomize</button>
+          <button class="btn" id="mutate">Vary</button>
+          <button class="btn" id="undo" disabled>Undo</button>
+          <button class="btn" id="redo" disabled>Redo</button>
+        </div>
+        <h3>Surface finish</h3>
+        <div class="seg" id="finish">
+          <button data-v="1">Mirror smooth</button><button data-v="0.6">Satin</button><button data-v="0.25">Crisp detail</button>
+        </div>
+        <div id="sl-surface"></div>
+        <h3>Fired size <small id="shrinkNote"></small></h3>
+        <div id="sl-size"></div>
+        <h3>Silhouette <small>foot at the bottom, mouth at the top</small></h3>
+        <canvas id="prof" aria-label="Profile editor: drag points left or right to change the radius at each height"></canvas>
+        <p class="note">Drag the dots. The dashed lines show the narrowest the neck can go and still keep your clear opening; anything narrower is widened automatically.</p>
+        <div id="sl-sil"></div>
+        <h3>Sculpting</h3>
+        <div id="sl-sculpt"></div>
+        <h3>Irregularity <small>break the harmony</small></h3>
+        <p class="note">Mix different surfaces on one piece. These only change the surface, unless you tick the silhouette option. The foot and rim clean zones still apply, and the mold check still runs on the result.</p>
+        <div class="btns"><button class="btn" id="irrMix">Random mix</button><button class="btn" id="irrOff">Reset irregularity</button></div>
+        <div class="grp">Two faces</div>
+        <div class="row pick"><label for="sel-faceB">Second face</label><select id="sel-faceB"></select></div>
+        <div id="sl-face"></div>
+        <div class="grp">Height bands</div>
+        <div class="row pick"><label for="sel-bandTop">Top</label><select id="sel-bandTop"></select></div>
+        <div class="row pick"><label for="sel-bandMid">Middle</label><select id="sel-bandMid"></select></div>
+        <div class="row pick"><label for="sel-bandBase">Base</label><select id="sel-bandBase"></select></div>
+        <div id="sl-band"></div>
+        <div class="grp">Asymmetry</div>
+        <div id="sl-asym"></div>
+        <label class="check"><input type="checkbox" id="asymShape"> Also make the silhouette uneven (changes the outline, not only the surface)</label>
+      </section>
+
+      <section class="pane" id="pane-base" hidden>
+        <h3>Clay body</h3>
+        <div class="chips" id="clays"></div>
+        <div id="clayCustom" hidden style="margin-top:8px"><div class="row"><label for="clayColor">Fired colour</label><input type="color" id="clayColor" value="#d8d2c4" style="width:100%;height:28px;border:0;background:transparent"><output></output></div><div class="row"><label for="s-clayGlow">Translucency</label><input type="range" id="s-clayGlow" min="0" max="1" step=".05"><output id="o-clayGlow"></output></div></div>
+        <div id="sl-clay"></div>
+        <div class="grp">Finish</div>
+        <div class="seg" id="finishType"><button data-v="biscuit">Biscuit (unglazed)</button><button data-v="glazed">Glazed</button></div>
+        <div id="clayMsg"></div>
+        <p class="note">Shrinkage values are typical figures, not your clay's. <span class="guess">Check your supplier's data sheet or a test bar</span>. The print is scaled up so the fired piece comes out at the size you set.</p>
+        <h3>Mouth &amp; pour spare</h3>
+        <p class="note">You pour and drain the slip through the mouth. The pour spare is the collar printed on top of the mouth; cut it off at the rim when the cast is leather-hard.</p>
+        <div id="sl-open"></div>
+        <div id="openMsg"></div>
+        <h3>Holding water</h3>
+        <div class="kv" id="useKv"></div>
+        <div id="useMsg"></div>
+        <p class="note">Capacity is filled to the rim. Weight uses about 2.4 g/cm³ for fired porcelain and your wall thickness. <span class="guess">Estimates</span></p>
+      </section>
+
+      <section class="pane" id="pane-mold" hidden>
+        <h3>Plaster mold plan</h3>
+        <p class="note">Side parts pull outward; a flat base plate under the foot is always one more part. Pour through the spare at the top.</p>
+        <div class="seg" id="moldMode"><button data-v="auto">Auto parts</button><button data-v="fixed">Choose parts</button></div>
+        <div id="sl-mold"></div>
+        <h3>Parting lines</h3>
+        <div class="seg" id="seamMode"><button data-v="curved">Follow the form</button><button data-v="straight">Straight</button></div>
+        <p class="note" id="seamNote"></p>
+        <label class="check"><input type="checkbox" id="adapt"> Fill undercuts (adds clay only where a part would lock)</label>
+        <label class="check"><input type="checkbox" id="seamMarks"> Guide ridges on the pour spare</label>
+        <p class="note">A small raised ridge on the spare above the mouth marks where each parting line runs. Build your clay bed up to the tip of each ridge. The ridges lean toward their own mold part, so they never lock, and the spare is cut off the cast, so the vase itself is untouched.</p>
+        <div id="adaptMsg"></div>
+        <h3>Undercut by number of parts</h3>
+        <div style="overflow-x:auto"><table id="ptable"><thead><tr><th>Side parts</th><th>Locked, straight seams</th><th style="width:40%"></th></tr></thead><tbody></tbody></table></div>
+        <h3>Plaster</h3>
+        <div class="kv" id="plaster"></div>
+        <p class="note">Mixed at 100 plaster to 70 water by weight, plus 10% for waste. <span class="guess">Estimate</span></p>
+        <div id="sl-mold2"></div>
+      </section>
+
+      <section class="pane" id="pane-series" hidden>
+        <h3>Series from <small id="serBase"></small></h3>
+        <p class="note">Each variation has a code. The code plus the original's settings always rebuild the same form, and every saved file holds the full settings.</p>
+        <div class="grp">How many</div>
+        <div class="seg" id="serCount"><button data-v="4">4</button><button data-v="8">8</button><button data-v="12">12</button></div>
+        <div class="grp">How different</div>
+        <div class="seg" id="serStrength"><button data-v="subtle">Subtle</button><button data-v="medium">Medium</button><button data-v="bold">Bold</button></div>
+        <div class="grp">What can change</div>
+        <div class="chips" id="serVary"><button class="chip" data-v="silhouette">Silhouette</button><button class="chip" data-v="surface">Surface</button><button class="chip" data-v="twist">Twist</button><button class="chip" data-v="lean">Lean</button><button class="chip" data-v="size">Size</button></div>
+        <p class="note">Clay, mouth and mold settings never change across a series.</p>
+        <div class="btns" style="margin-top:8px"><button class="btn primary" id="serGo">New series</button><span class="num"><label for="serNum" class="note" style="margin:0">Series no.</label><input id="serNum" type="number" min="1" max="99999" inputmode="numeric"></span><button class="btn" id="serRedo">Rebuild</button></div>
+        <div id="serGrid" class="sgrid"></div>
+        <div id="serActions" hidden>
+          <div class="btns" style="margin-top:10px"><button class="btn" id="serBack">Back to original</button><button class="btn" id="serSave">Save to library</button><button class="btn" id="serExport">Download series</button></div>
+          <label class="check"><input type="checkbox" id="serStl"> Include a print-ready STL for each form <span class="note" style="margin:0">(about 6 MB each, zipped)</span></label>
+          <p class="note">Star the ones you like. Save and Download use the starred forms, or all of them if none is starred.</p>
+          <div id="serMsg"></div>
+        </div>
+      </section>
+
+      <section class="pane" id="pane-export" hidden>
+        <h3>Export for printing</h3>
+        <div class="seg" id="res"><button data-v="std">Standard</button><button data-v="fine">Fine</button><button data-v="ultra">Ultra</button></div>
+        <p class="note" id="resNote"></p>
+        <label class="check"><input type="checkbox" id="exForm" checked> Positive vase with pour spare (STL)</label>
+        <label class="check"><input type="checkbox" id="exMold"> Plaster mold parts, side parts and base plate (one STL each)</label>
+        <label class="check"><input type="checkbox" id="exPics" checked> Pictures: mold-line sheet (top + 2 sides) and renders in white porcelain and black stoneware</label>
+        <label class="check"><input type="checkbox" id="exJson" checked> Settings file, to reopen this design</label>
+        <button class="btn primary" id="export" style="width:100%;padding:10px;margin-top:6px">Download .zip</button>
+        <div id="exMsg"></div>
+        <p class="note">Sizes are in millimetres, already scaled up for shrinkage. Z is up: the vase stands on its flat foot and the pour spare sits on the mouth.</p>
+        <h3>Library <small>saved in this browser</small></h3>
+        <div class="btns"><button class="btn" id="save">Save current design</button><label class="btn" for="importFile">Open settings file</label><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+        <div class="lib" id="lib" style="margin-top:8px"></div>
+      </section>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="loading" id="loading">Loading the 3D viewer…</div>
+    <canvas id="view"></canvas>
+    <div class="hud">
+      <div class="modes" id="modes">
+        <button data-v="porcelain" aria-pressed="true">Clay</button>
+        <button data-v="zebra">Reflection lines</button>
+        <button data-v="undercut">Undercuts</button>
+        <button data-v="mold">Mold</button>
+      </div>
+      <div class="dims" id="dims"></div>
+    </div>
+    <div class="legend" id="legend" hidden></div>
+    <div class="busy" id="busy" hidden>Planning mold…</div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+<script>
+// ===== Vasa core: vessel form field, hollow fired preview, mold analysis (side parts + base plate), STL =====
+// Built on the Formcast engine. Z is up: foot at z = 0, mouth at z = H, pour spare above the mouth.
+const VC = (() => {
+const TAU = Math.PI * 2;
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wrapPi = a => { a %= TAU; if (a <= -Math.PI) a += TAU; else if (a > Math.PI) a -= TAU; return a; };
+const mod = (a, m) => ((a % m) + m) % m;
+function rng(seed) { let s = Math.floor(Math.abs(seed) * 9973 + 1) % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+
+const KN = 13; // profile knots, foot (0) to mouth (12)
+const DEFAULTS = {
+  name: 'Untitled', seed: 7,
+  height: 300, width: 180, depthRatio: 1,             // fired size, mm
+  profile: [.6, .82, .97, 1, .94, .8, .62, .45, .34, .3, .31, .37, .5],
+  foot: 0.06, footClean: 0.06, rimClean: 0.08, lip: 0, // foot tuck, smooth zones at foot and rim, rolled lip (fired mm)
+  lobes: 0, lobeDepth: 0, lobeSharp: 1, twist: 0,
+  irregular: 0, detail: 2,
+  bumps: 0, bumpSize: 0.2, bumpHeight: 0.1,
+  strata: 0, strataDepth: 0,
+  lean: 0, leanDir: 0,
+  sides: 0, facet: 0,
+  push: 0, pushDir: 0, pushHeight: 0.5,
+  smoothness: 0.6,
+  clay: 'jade', finish: 'glazed', shrink: 18,
+  mouthMin: 40, wall: 5, spareHeight: 40, // clear opening after firing (mm), cast wall (fired mm), pour spare (print mm)
+  moldMode: 'auto', moldParts: 3, moldMax: 6, seamMode: 'curved', seamRotation: 0,
+  draft: 3, plasterWall: 30, adapt: false,
+  face: 0, faceDir: 0, faceSoft: 0.3, faceB: 'smooth', faceBAmt: 1,
+  bandBase: 'asis', bandMid: 'asis', bandTop: 'asis', bandLow: 0.3, bandHigh: 0.7, bandSoft: 0.08,
+  asym: 0, asymSeed: 1, asymShape: false,
+  seamMarks: true,
+};
+
+// natural cubic spline through equally spaced knots on [0,1]
+function spline(vals) {
+  const n = vals.length - 1, h = 1 / n, a = vals.slice(), c = new Array(n + 1).fill(0);
+  const l = new Array(n + 1).fill(1), mu = new Array(n + 1).fill(0), z = new Array(n + 1).fill(0);
+  for (let i = 1; i < n; i++) {
+    const al = 3 / h * (a[i + 1] - 2 * a[i] + a[i - 1]);
+    l[i] = 4 * h - h * mu[i - 1]; mu[i] = h / l[i]; z[i] = (al - h * z[i - 1]) / l[i];
+  }
+  const b = [], d = [];
+  for (let j = n - 1; j >= 0; j--) {
+    c[j] = z[j] - mu[j] * c[j + 1];
+    b[j] = (a[j + 1] - a[j]) / h - h * (c[j + 1] + 2 * c[j]) / 3;
+    d[j] = (c[j + 1] - c[j]) / (3 * h);
+  }
+  return t => { t = clamp(t, 0, 1); const j = Math.min(n - 1, Math.floor(t / h)); const x = t - j * h; return a[j] + b[j] * x + c[j] * x * x + d[j] * x * x * x; };
+}
+// ---------- the form ----------
+const FT = 256, FV = 160; // field resolution (theta x t)
+// ---------- surface treatments (used by two faces and height bands) ----------
+const NEUTRAL = { irregular: 0, detail: 2, lobes: 0, lobeDepth: 0, lobeSharp: 1, bumps: 0, bumpSize: 0.2, bumpHeight: 0.1, strata: 0, strataDepth: 0, sides: 0, facet: 0 };
+const TREATMENTS = {
+  asis: { label: 'Main surface' },
+  smooth: { label: 'Smooth', q: {} },
+  folds: { label: 'Soft folds', q: { lobes: 7, lobeDepth: 0.12, lobeSharp: 2.5 } },
+  ribs: { label: 'Fine ribs', q: { lobes: 14, lobeDepth: 0.06, lobeSharp: 3 } },
+  flutes: { label: 'Flutes', q: { lobes: 16, lobeDepth: -0.05, lobeSharp: 2.5 } },
+  melon: { label: 'Melon lobes', q: { lobes: 8, lobeDepth: 0.07, lobeSharp: 0.7 } },
+  ripples: { label: 'Ripples', q: { lobes: 0, strata: 11, strataDepth: 0.045, irregular: 0.12, detail: 2 } },
+  bowstring: { label: 'Bowstring rings', q: { strata: 5, strataDepth: 0.02 } },
+  wobble: { label: 'Wobble', q: { irregular: 0.6, detail: 2 } },
+  erosion: { label: 'Erosion', q: { irregular: 0.55, detail: 5, strata: 8, strataDepth: 0.04 } },
+  hammered: { label: 'Hammered', q: { bumps: 60, bumpHeight: 0.03, bumpSize: 0.07 } },
+  nodules: { label: 'Nodules', q: { bumps: 12, bumpHeight: 0.22, bumpSize: 0.2 } },
+  strata: { label: 'Strata', q: { strata: 7, strataDepth: 0.06 } },
+  facets: { label: 'Facets', q: { sides: 6, facet: 1 } },
+};
+const TREAT_SALT = { smooth: 0, folds: 11, ribs: 23, flutes: 29, melon: 31, ripples: 37, bowstring: 39, wobble: 41, erosion: 53, hammered: 59, nodules: 67, strata: 79, facets: 83 };
+// returns (th, t) -> surface factor (no push). Random draws: harmonics, bumps, strata phase (order kept for old designs)
+function surfaceFn(p, seed) {
+  const r = rng(seed);
+  const harm = [];
+  for (let i = 0; i < 12; i++) {
+    const m = 1 + Math.floor(r() * Math.max(1, p.detail));
+    harm.push({ m, nv: 0.4 + r() * (0.5 + p.detail * 0.5), p1: r() * TAU, p2: r() * TAU, tw: (r() - 0.5) * 2, amp: (0.4 + r() * 0.6) / Math.pow(m, 1.1) });
+  }
+  let ampSum = 0; harm.forEach(h => ampSum += h.amp);
+  const bumps = [];
+  for (let i = 0; i < p.bumps; i++) bumps.push({ th: r() * TAU, t: 0.15 + r() * 0.7, s: p.bumpSize * (0.6 + r() * 0.8) * 0.5, h: p.bumpHeight * (0.6 + r() * 0.8) });
+  const strPh = r() * TAU;
+  const sides = Math.round(p.sides);
+  let polyMean = 1;
+  const poly = th => { const s = TAU / sides; return Math.cos(Math.PI / sides) / Math.cos(mod(th, s) - Math.PI / sides); };
+  if (sides >= 3) { let s = 0; for (let i = 0; i < 720; i++) s += poly(i / 720 * TAU); polyMean = s / 720; }
+  const sharp = Math.max(0.3, p.lobeSharp);
+  let gMean = 0; if (p.lobes > 0) { for (let i = 0; i < 720; i++) gMean += Math.pow((1 + Math.cos(i / 720 * TAU)) / 2, sharp); gMean /= 720; }
+  const aspect = (p.width / 2) / p.height, tw = p.twist * Math.PI / 180;
+  return (th, t) => {
+    const tht = th - tw * t;
+    let f = 1;
+    if (sides >= 3 && p.facet > 0) f *= 1 + p.facet * (poly(tht) / polyMean - 1);
+    if (p.lobes > 0 && p.lobeDepth !== 0) f *= 1 + p.lobeDepth * 2 * (Math.pow((1 + Math.cos(p.lobes * tht)) / 2, sharp) - gMean);
+    if (p.irregular > 0) { let s = 0; for (const h of harm) s += h.amp * Math.cos(h.m * tht + h.p1 + h.tw * 2 * t) * Math.cos(h.nv * Math.PI * t + h.p2); f *= 1 + p.irregular * 0.55 * s / ampSum * 2.2; }
+    for (const b of bumps) { const dx = wrapPi(th - b.th) * aspect, dz = t - b.t; f *= 1 + b.h * Math.exp(-(dx * dx + dz * dz) / (2 * b.s * b.s)); }
+    if (p.strata > 0 && p.strataDepth > 0) f *= 1 + p.strataDepth * Math.sin(TAU * p.strata * t + 0.9 * Math.sin(th + strPh) * p.irregular * 4);
+    return f;
+  };
+}
+// smooth low-frequency noise on the cylinder, normalised to max |n| = 1
+function lowNoise(seed, kmax, vmax) {
+  const r = rng(seed), H = [];
+  for (let i = 0; i < 7; i++) H.push({ k: Math.floor(r() * (kmax + 1)), v: 0.3 + r() * vmax, a: 0.5 + r() * 0.5, p1: r() * TAU, p2: r() * TAU });
+  const N = new Float32Array(FT * FV); let mx = 1e-9;
+  for (let v = 0; v < FV; v++) { const t = v / (FV - 1); for (let u = 0; u < FT; u++) { const th = u / FT * TAU; let s = 0; for (const h of H) s += h.a * Math.cos(h.k * th + h.p1 + 0.8 * t * h.k) * Math.cos(h.v * Math.PI * t + h.p2); N[v * FT + u] = s; mx = Math.max(mx, Math.abs(s)); } }
+  for (let i = 0; i < N.length; i++) N[i] /= mx;
+  return N;
+}
+function irregularOn(p) { return (p.face > 0) || (p.asym > 0) || ['bandBase', 'bandMid', 'bandTop'].some(k => p[k] && p[k] !== 'asis'); }
+function buildField(p) {
+  const main = surfaceFn(p, p.seed);
+  const pdir = p.pushDir * Math.PI / 180;
+  const pushF = (th, t) => { const c = Math.max(0, Math.cos(th - pdir)); return 1 + p.push * c * c * Math.exp(-((t - p.pushHeight) ** 2) / 0.06); };
+  const L = new Float32Array(FT * FV);
+  if (!irregularOn(p)) { // original path, bit-identical with earlier versions
+    for (let v = 0; v < FV; v++) { const t = v / (FV - 1); for (let u = 0; u < FT; u++) { const th = u / FT * TAU; let f = main(th, t); if (p.push) f *= pushF(th, t); L[v * FT + u] = Math.log(Math.max(0.05, f)); } }
+  } else {
+    const fnCache = {};
+    const treat = name => {
+      if (!name || name === 'asis' || !TREATMENTS[name]) return main;
+      if (!fnCache[name]) { const q = Object.assign({}, p, NEUTRAL, TREATMENTS[name].q); fnCache[name] = name === 'smooth' ? () => 1 : surfaceFn(q, p.seed * 131 + TREAT_SALT[name] + 5); }
+      return fnCache[name];
+    };
+    const lnOf = (fn, th, t) => Math.log(Math.max(0.05, fn(th, t)));
+    const bands = [treat(p.bandBase), treat(p.bandMid), treat(p.bandTop)];
+    const bandsOn = bands.some(b => b !== main);
+    const lo = Math.min(p.bandLow, p.bandHigh - 0.05), hi = Math.max(p.bandHigh, lo + 0.05), bs = 0.035 + Math.max(0, p.bandSoft); // a minimum blend keeps band borders smooth
+    const faceB = treat(p.faceB), fdir = p.faceDir * Math.PI / 180, fs = Math.max(0.02, p.faceSoft), famt = p.faceBAmt == null ? 1 : p.faceBAmt;
+    const asym = p.asym || 0, AN = asym > 0 ? lowNoise(p.asymSeed * 977 + 3, 3, 1.4) : null;
+    const SN = asym > 0 && p.asymShape ? lowNoise(p.asymSeed * 563 + 29, 2, 0.8) : null;
+    for (let v = 0; v < FV; v++) {
+      const t = v / (FV - 1);
+      const wB = 1 - sstep(lo - bs, lo + bs, t), wT = sstep(hi - bs, hi + bs, t), wM = Math.max(0, 1 - wB - wT);
+      for (let u = 0; u < FT; u++) {
+        const th = u / FT * TAU, i = v * FT + u;
+        let ln;
+        if (bandsOn) { ln = 0; if (wB > 1e-4) ln += wB * lnOf(bands[0], th, t); if (wM > 1e-4) ln += wM * lnOf(bands[1], th, t); if (wT > 1e-4) ln += wT * lnOf(bands[2], th, t); }
+        else ln = lnOf(main, th, t);
+        if (p.face > 0) {
+          let c = Math.cos(th - fdir);
+          if (AN) c += 0.25 * asym * AN[i]; // asymmetry also makes the border between faces wander
+          const w = p.face / (1 + Math.exp(-c / (0.07 + fs * 0.5))); // minimum width keeps even a 'sharp' border free of creases
+          ln = (1 - w) * ln + w * famt * lnOf(faceB, th, t);
+        }
+        if (AN) ln *= clamp(1 + asym * 1.8 * AN[i], 0, 1 + 0.7 * asym);
+        if (SN) ln += asym * 0.14 * SN[i];
+        if (p.push) ln += Math.log(Math.max(0.05, pushF(th, t)));
+        L[i] = Math.max(Math.log(0.05), ln);
+      }
+    }
+  }
+  // clean zones: the surface relief fades out toward the foot ring and the rim, so both stay true and round
+  const fc = Math.max(0, p.footClean || 0), rc = Math.max(0, p.rimClean || 0);
+  if (fc > 0 || rc > 0) for (let v = 0; v < FV; v++) {
+    const t = v / (FV - 1), w = (fc > 0 ? sstep(0, fc, t) : 1) * (rc > 0 ? 1 - sstep(1 - rc, 1, t) : 1);
+    if (w < 1) for (let u = 0; u < FT; u++) L[v * FT + u] *= w;
+  }
+  const sTh = p.smoothness * 0.06 / (TAU / FT), sT = p.smoothness * 0.035 * (FV - 1);
+  blur2(L, FT, FV, sTh, sT, true);
+  return L;
+}
+function kernel(s) { const r = Math.ceil(s * 3), k = []; let sum = 0; for (let i = -r; i <= r; i++) { const w = Math.exp(-i * i / (2 * s * s)); k.push(w); sum += w; } return { r, k: k.map(w => w / sum) }; }
+function blur2(A, W, H, sx, sy, wrapX) {
+  const tmp = new Float32Array(A.length);
+  if (sx > 0.3) { const { r, k } = kernel(sx); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let i = -r; i <= r; i++) { const xx = wrapX ? mod(x + i, W) : clamp(x + i, 0, W - 1); s += k[i + r] * A[y * W + xx]; } tmp[y * W + x] = s; } A.set(tmp); }
+  if (sy > 0.3) { const { r, k } = kernel(sy); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let i = -r; i <= r; i++) s += k[i + r] * A[clamp(y + i, 0, H - 1) * W + x]; tmp[y * W + x] = s; } A.set(tmp); }
+}
+// Catmull-Rom bicubic sample of the field
+function cr(p0, p1, p2, p3, x) { return p1 + 0.5 * x * (p2 - p0 + x * (2 * p0 - 5 * p1 + 4 * p2 - p3 + x * (3 * (p1 - p2) + p3 - p0))); }
+function sampleField(L, th, t) {
+  const fu = mod(th / TAU * FT, FT), fv = clamp(t, 0, 1) * (FV - 1);
+  const u = Math.floor(fu), v = Math.floor(fv), x = fu - u, y = fv - v, rows = [];
+  for (let j = -1; j <= 2; j++) {
+    const vv = clamp(v + j, 0, FV - 1) * FT;
+    rows.push(cr(L[vv + mod(u - 1, FT)], L[vv + u], L[vv + mod(u + 1, FT)], L[vv + mod(u + 2, FT)], x));
+  }
+  return cr(rows[0], rows[1], rows[2], rows[3], y);
+}
+
+
+// base silhouette (no surface deformations), widest point = 1. t = 0 foot, t = 1 mouth.
+function makeProfile(p) {
+  const sp = spline(p.profile);
+  const footF = t => 1 - p.foot * (1 - sstep(0, 0.1, t));
+  const prof = t => Math.max(0.04, sp(t)) * footF(t);
+  let mx = 0; for (let i = 0; i <= 400; i++) mx = Math.max(mx, prof(i / 400));
+  return t => prof(t) / mx;
+}
+function smoothRows(g, n, r) { // dilate then blur a per-row factor so any widening is gentle and fair
+  const d = new Float32Array(n);
+  for (let j = 0; j < n; j++) { let m = 1; for (let q = -2 * r; q <= 2 * r; q++) m = Math.max(m, g[clamp(j + q, 0, n - 1)]); d[j] = m; }
+  blur2(d, 1, n, 0, r, false);
+  for (let j = 0; j < n; j++) d[j] = Math.max(d[j], g[j]);
+  return d;
+}
+// Builds the positive form in PRINT millimetres (fired size / (1 - shrink)).
+function buildForm(p, NC = 160, NR = 170) {
+  const k = 1 / (1 - p.shrink / 100);
+  const H = p.height * k, Wh = p.width / 2 * k;
+  const prof = makeProfile(p);
+  const lipP = Math.max(0, p.lip || 0) * k, lw = Math.max(0.012, (p.lip || 0) * 1.8 / p.height);
+  const rad = t => prof(t) * Wh + (lipP > 0 ? lipP * Math.exp(-(((t - (1 - lw)) / lw) ** 2)) : 0);
+  const lean = p.lean * H * 0.25, ld = p.leanDir * Math.PI / 180;
+  const ctr = t => [lean * t * t * Math.cos(ld), lean * t * t * Math.sin(ld)];
+  // rows spaced by meridian arc length
+  const M = 2000, cum = new Float64Array(M + 1); let prev = [rad(0), 0];
+  for (let i = 1; i <= M; i++) { const t = i / M, pt = [rad(t), t * H]; cum[i] = cum[i - 1] + Math.hypot(pt[0] - prev[0], pt[1] - prev[1]); prev = pt; }
+  const ts = new Float64Array(NR); let ii = 0;
+  for (let j = 0; j < NR; j++) {
+    const target = cum[M] * j / (NR - 1);
+    while (ii < M - 1 && cum[ii + 1] < target) ii++;
+    const f = clamp((target - cum[ii]) / Math.max(1e-9, cum[ii + 1] - cum[ii]), 0, 1);
+    ts[j] = j === NR - 1 ? 1 : (ii + f) / M;
+  }
+  const field = buildField(p);
+  const rho = new Float64Array(NR * NC), phi = new Float64Array(NR * NC), cx = new Float64Array(NR), cy = new Float64Array(NR), z = new Float64Array(NR);
+  for (let j = 0; j < NR; j++) {
+    const t = ts[j], rb = rad(t), c = ctr(t); cx[j] = c[0]; cy[j] = c[1]; z[j] = t * H;
+    let last = -Infinity;
+    for (let i = 0; i < NC; i++) {
+      const th = i / NC * TAU, R = rb * Math.exp(sampleField(field, th, t));
+      const x = R * Math.cos(th), y = R * Math.sin(th) * p.depthRatio;
+      let a = Math.atan2(y, x); if (i === 0) a = wrapPi(a); else { while (a < last) a += TAU; }
+      last = a; phi[j * NC + i] = a; rho[j * NC + i] = Math.hypot(x, y);
+    }
+  }
+  // keep a clear passage of at least mouthMin (after firing, inside the cast wall) from the belly to the mouth,
+  // so slip can drain and the neck never casts solid
+  const need = (p.mouthMin / 2 + p.wall) * k, g = new Float32Array(NR), minR = new Float64Array(NR);
+  for (let j = 0; j < NR; j++) { let m = Infinity; for (let i = 0; i < NC; i++) m = Math.min(m, rho[j * NC + i]); minR[j] = m; g[j] = Math.max(1, need / m); }
+  let widened = 0;
+  if (g.some(v => v > 1.0005)) {
+    const gs = smoothRows(g, NR, Math.max(2, Math.round(NR * 0.03)));
+    for (let j = 0; j < NR; j++) { widened = Math.max(widened, minR[j] * (gs[j] - 1) / k); for (let i = 0; i < NC; i++) rho[j * NC + i] *= gs[j]; }
+  }
+  let clear = Infinity, clearT = 0;
+  for (let j = 0; j < NR; j++) { let m = Infinity; for (let i = 0; i < NC; i++) m = Math.min(m, rho[j * NC + i]); const c = 2 * (m / k - p.wall); if (c < clear) { clear = c; clearT = ts[j]; } }
+  let mouth = Infinity; for (let i = 0; i < NC; i++) mouth = Math.min(mouth, rho[(NR - 1) * NC + i]);
+  const form = { p, NC, NR, H, k, ts, rho, phi, cx, cy, z, Wh, widened, clear, clearT, mouthClear: 2 * (mouth / k - p.wall) };
+  form.spareH = Math.max(10, p.spareHeight);
+  return form;
+}
+
+// ---------- mold analysis ----------
+// For every ring vertex: outward horizontal normal angle, horizontal fraction of the 3D normal, and area weight.
+function surfaceInfo(f) {
+  const { NC, NR, rho, phi, cx, cy, z } = f;
+  const al = new Float64Array(NR * NC), hz = new Float64Array(NR * NC), w = new Float64Array(NR * NC);
+  const X = (j, i) => cx[j] + rho[j * NC + i] * Math.cos(phi[j * NC + i]), Y = (j, i) => cy[j] + rho[j * NC + i] * Math.sin(phi[j * NC + i]);
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) {
+    const a = (i + NC - 1) % NC, b = (i + 1) % NC;
+    const tx = X(j, b) - X(j, a), ty = Y(j, b) - Y(j, a);
+    al[j * NC + i] = Math.atan2(-tx, ty); // outward normal of a CCW ring
+    const ja = Math.max(0, j - 1), jb = Math.min(NR - 1, j + 1);
+    const dz = z[jb] - z[ja], dr = rho[jb * NC + i] - rho[ja * NC + i];
+    hz[j * NC + i] = Math.abs(dz) / Math.hypot(dz, dr);
+    w[j * NC + i] = Math.hypot(tx, ty) / 2 * Math.hypot(dz, dr) / Math.max(1, jb - ja);
+  }
+  return { al, hz, w };
+}
+function partOf(a, sig) { // sig: ascending seam angles (unwrapped from sig[0])
+  const r = mod(a - sig[0], TAU) + sig[0];
+  for (let k = sig.length - 1; k >= 0; k--) if (r >= sig[k]) return k;
+  return sig.length - 1;
+}
+const LOCK_EPS = -0.02;
+function lockCost(f, S, N, phi0, step) {
+  const { NC, NR, phi } = f; let lock = 0, tot = 0; const sl = TAU / N;
+  for (let j = 0; j < NR; j += step) for (let i = 0; i < NC; i += Math.max(1, step >> 1)) {
+    const id = j * NC + i, kk = Math.floor(mod(phi[id] - phi0, TAU) / sl);
+    const c = Math.cos(S.al[id] - (phi0 + (kk + 0.5) * sl));
+    tot += S.w[id]; if (c < LOCK_EPS) lock += S.w[id];
+  }
+  return lock / tot * 100;
+}
+function planSeams(f, S) {
+  const p = f.p, table = [];
+  const nMin = 2, nMax = clamp(Math.round(p.moldMax), 2, 8);
+  const evalN = N => {
+    if (p.moldMode === 'fixed' && !p._optimizeRotation) return { N, phi0: p.seamRotation * Math.PI / 180, lock: lockCost(f, S, N, p.seamRotation * Math.PI / 180, 2) };
+    let best = { lock: Infinity };
+    const sl = TAU / N;
+    for (let a = 0; a < sl; a += Math.PI / 90) { const l = lockCost(f, S, N, a, 4); if (l < best.lock - 1e-9) best = { N, phi0: a, lock: l }; }
+    // refine
+    let b2 = best; for (let a = best.phi0 - Math.PI / 90; a <= best.phi0 + Math.PI / 90; a += Math.PI / 720) { const l = lockCost(f, S, N, a, 2); if (l < b2.lock - 1e-9 || b2 === best) b2 = { N, phi0: a, lock: l }; }
+    return b2;
+  };
+  for (let N = nMin; N <= nMax; N++) table.push(evalN(N));
+  let pick;
+  if (p.moldMode === 'fixed') pick = table.find(t => t.N === clamp(Math.round(p.moldParts), 2, 8)) || evalN(Math.round(p.moldParts));
+  else { const mn = Math.min(...table.map(t => t.lock)); pick = table.find(t => t.lock <= Math.max(0.05, mn + 0.05)); }
+  return { table, N: pick.N, phi0: pick.phi0 };
+}
+// seams per row; curved mode slides each seam along the silhouette to minimise locked area
+function seamRows(f, S, N, phi0, curved) {
+  const { NC, NR, phi } = f, sl = TAU / N;
+  const psi = []; for (let k = 0; k < N; k++) psi.push(phi0 + (k + 0.5) * sl);
+  const sig = []; for (let j = 0; j < NR; j++) { const r = []; for (let k = 0; k < N; k++) r.push(phi0 + k * sl); sig.push(r); }
+  if (curved) {
+    const win = Math.min(sl * 0.3, 25 * Math.PI / 180);
+    for (let k = 0; k < N; k++) {
+      const A = psi[(k + N - 1) % N] , B = psi[k], s0 = phi0 + k * sl; // left part pull A, right part pull B
+      const raw = new Float64Array(NR);
+      for (let j = 0; j < NR; j++) {
+        const pts = [];
+        for (let i = 0; i < NC; i++) { const id = j * NC + i, d = wrapPi(phi[id] - s0); if (Math.abs(d) <= win) pts.push([d, id]); }
+        pts.sort((x, y) => x[0] - y[0]);
+        const cost = (id, pull) => { const c = Math.cos(S.al[id] - pull); return (c < LOCK_EPS ? 1 : c < 0.05 ? 0.1 : 0) * S.w[id]; };
+        let right = 0; for (const [, id] of pts) right += cost(id, B);
+        let best = right, bestD = -win, left = 0;
+        for (let q = 0; q < pts.length; q++) {
+          left += cost(pts[q][1], A); right -= cost(pts[q][1], B);
+          const d = q + 1 < pts.length ? (pts[q][0] + pts[q + 1][0]) / 2 : win, c = left + right;
+          if (c < best - 1e-12 || (Math.abs(c - best) < 1e-12 && Math.abs(d) < Math.abs(bestD))) { best = c; bestD = d; }
+        }
+        raw[j] = bestD;
+      }
+      // smooth the seam path vertically so it can be followed with a clay bed
+      const sm = Float32Array.from(raw); blur2(sm, 1, NR, 0, Math.max(1.5, NR * 0.025), false);
+      for (let j = 0; j < NR; j++) sig[j][k] = s0 + clamp(sm[j], -win, win);
+    }
+  }
+  return { N, phi0, psi, sig };
+}
+function classify(f, S, seams) {
+  const { NC, NR, phi } = f, sd = Math.sin(f.p.draft * Math.PI / 180);
+  const state = new Uint8Array(NR * NC), part = new Uint8Array(NR * NC);
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) part[j * NC + i] = partOf(phi[j * NC + i], seams.sig[j]);
+  let lock = 0, low = 0, tot = 0;
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) {
+    const id = j * NC + i, k = part[id];
+    const c = Math.cos(S.al[id] - seams.psi[k]);
+    // vertices sitting on the parting line itself belong to both halves: not an undercut
+    const onSeam = part[j * NC + (i + 1) % NC] !== k || part[j * NC + (i + NC - 1) % NC] !== k;
+    tot += S.w[id];
+    if (c < LOCK_EPS && !(onSeam && c > -0.12)) { state[id] = 2; lock += S.w[id]; }
+    else if (c * S.hz[id] < sd && c < 0.6) { state[id] = 1; low += S.w[id]; }
+  }
+  return { state, part, lockPct: lock / tot * 100, lowPct: low / tot * 100 };
+}
+// Adds material only where needed so every point can release toward its part's pull direction.
+function adaptForm(f, seams) {
+  const { NC, NR, phi, rho } = f, Lg = new Float64Array(NR * NC);
+  for (let i = 0; i < Lg.length; i++) Lg[i] = Math.log(rho[i]);
+  const g = 0.5 * Math.PI / 180;
+  const fill = L => {
+    for (let j = 0; j < NR; j++) for (let k = 0; k < seams.N; k++) {
+      const a = seams.sig[j][k], b = seams.sig[j][(k + 1) % seams.N] + (k + 1 === seams.N ? TAU : 0), ps = seams.psi[k];
+      const pts = [];
+      for (let i = 0; i < NC; i++) { const id = j * NC + i, r = mod(phi[id] - a, TAU) + a; if (r >= a && r < b) pts.push([wrapPi(r - ps), id]); }
+      pts.sort((x, y) => x[0] - y[0]);
+      if (!pts.length) continue;
+      let i0 = 0; for (let q = 1; q < pts.length; q++) if (Math.abs(pts[q][0]) < Math.abs(pts[i0][0])) i0 = q;
+      const ls = d => Math.log(Math.max(1e-6, Math.sin(Math.abs(d) + g)));
+      for (let q = i0 + 1; q < pts.length; q++) { const lim = L[pts[q - 1][1]] + ls(pts[q - 1][0]) - ls(pts[q][0]); if (L[pts[q][1]] < lim) L[pts[q][1]] = lim; }
+      for (let q = i0 - 1; q >= 0; q--) { const lim = L[pts[q + 1][1]] + ls(pts[q + 1][0]) - ls(pts[q][0]); if (L[pts[q][1]] < lim) L[pts[q][1]] = lim; }
+    }
+  };
+  const L1 = Float64Array.from(Lg); fill(L1);
+  const D = new Float32Array(L1.length); for (let i = 0; i < D.length; i++) D[i] = L1[i] - Lg[i];
+  // dilate then blur, so the added material is smooth and continuous across the parting lines
+  const rx = Math.max(3, Math.round(NC / 40)), ry = Math.max(2, Math.round(NR / 60)), T = new Float32Array(D.length);
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { let m = 0; for (let q = -rx; q <= rx; q++) m = Math.max(m, D[j * NC + mod(i + q, NC)]); T[j * NC + i] = m; }
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { let m = 0; for (let q = -ry; q <= ry; q++) m = Math.max(m, T[clamp(j + q, 0, NR - 1) * NC + i]); D[j * NC + i] = m; }
+  blur2(D, NC, NR, rx * 0.6, ry * 0.6, true);
+  const L2 = new Float64Array(Lg.length); for (let i = 0; i < D.length; i++) L2[i] = Math.max(Lg[i] + D[i], Lg[i]);
+  fill(L2);
+  let added = 0; for (let i = 0; i < L2.length; i++) { const r = Math.exp(L2[i]); added = Math.max(added, r - rho[i]); rho[i] = r; }
+  return added;
+}
+
+function analyze(f) {
+  let S = surfaceInfo(f);
+  const plan = planSeams(f, S);
+  let seams = seamRows(f, S, plan.N, plan.phi0, f.p.seamMode === 'curved');
+  let cls = classify(f, S, seams), before = cls.lockPct, added = 0;
+  if (f.p.adapt && cls.lockPct > 0) {
+    added = adaptForm(f, seams); S = surfaceInfo(f);
+    seams = seamRows(f, S, plan.N, plan.phi0, f.p.seamMode === 'curved');
+    cls = classify(f, S, seams);
+  }
+  f.marks = f.p.seamMarks === false ? null : seams.sig[f.NR - 1].slice();
+  return { table: plan.table, seams, ...cls, before, added, S };
+}
+
+// ---------- meshes ----------
+const RAMP = 1; // mm: the guide ridges grow over the first millimetre of the spare
+// Positive for printing: flat closed foot, the form, then the pour spare standing on the mouth (open end of the cast).
+function formMesh(f) {
+  const { NC, NR, rho, phi, cx, cy, z } = f, P = [], I = [];
+  const add = (x, y, zz) => { P.push(x, y, zz); return P.length / 3 - 1; };
+  const quad = (a, b, c, d) => { I.push(a, b, c, a, c, d); };
+  const vStart = 0;
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { const id = j * NC + i; add(cx[j] + rho[id] * Math.cos(phi[id]), cy[j] + rho[id] * Math.sin(phi[id]), z[j]); }
+  const bc = add(cx[0], cy[0], 0);
+  for (let i = 0; i < NC; i++) I.push(bc, (i + 1) % NC, i); // flat foot, faces down
+  for (let j = 0; j < NR - 1; j++) for (let i = 0; i < NC; i++) { const n = (i + 1) % NC, a = j * NC; quad(a + i, a + n, a + NC + n, a + NC + i); }
+  const lt = (NR - 1) * NC, c1 = [cx[NR - 1], cy[NR - 1]], sa = spareAngles(f), S = f.spareH;
+  const ringA = [], ringB = [];
+  for (let i = 0; i < NC; i++) { const a = sa[i], r = spareRad(f, a); ringA.push(add(c1[0] + r * Math.cos(a), c1[1] + r * Math.sin(a), f.H + RAMP)); }
+  for (let i = 0; i < NC; i++) { const a = sa[i], r = spareRad(f, a); ringB.push(add(c1[0] + r * Math.cos(a), c1[1] + r * Math.sin(a), f.H + S)); }
+  const tc = add(c1[0], c1[1], f.H + S);
+  for (let i = 0; i < NC; i++) { const n = (i + 1) % NC; quad(lt + i, lt + n, ringA[n], ringA[i]); }
+  for (let i = 0; i < NC; i++) { const n = (i + 1) % NC; quad(ringA[i], ringA[n], ringB[n], ringB[i]); }
+  for (let i = 0; i < NC; i++) I.push(ringB[i], ringB[(i + 1) % NC], tc);
+  return { positions: new Float32Array(P), indices: new Uint32Array(I), vStart };
+}
+// Hollow fired vessel for viewing and renders: outer skin, rim, inner skin offset by the cast wall, inside floor.
+function firedMesh(f) {
+  const { NC, NR, rho, phi, cx, cy, z } = f, P = [], I = [], W = f.p.wall * f.k;
+  const X = new Float64Array(NR * NC * 3);
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { const id = j * NC + i; X[id * 3] = cx[j] + rho[id] * Math.cos(phi[id]); X[id * 3 + 1] = cy[j] + rho[id] * Math.sin(phi[id]); X[id * 3 + 2] = z[j]; }
+  const add = (x, y, zz) => { P.push(x, y, zz); return P.length / 3 - 1; };
+  const quad = (a, b, c, d) => { I.push(a, b, c, a, c, d); };
+  const outer = [], inner = [];
+  for (let n = 0; n < NR * NC; n++) outer.push(add(X[n * 3], X[n * 3 + 1], X[n * 3 + 2]));
+  // inner skin: offset along the surface normal, floored at the wall thickness, rim kept level
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) {
+    const id = j * NC + i, a = j * NC + (i + NC - 1) % NC, b = j * NC + (i + 1) % NC, d = Math.max(0, j - 1) * NC + i, u = Math.min(NR - 1, j + 1) * NC + i;
+    const tx = X[b * 3] - X[a * 3], ty = X[b * 3 + 1] - X[a * 3 + 1], tz = X[b * 3 + 2] - X[a * 3 + 2];
+    const vx = X[u * 3] - X[d * 3], vy = X[u * 3 + 1] - X[d * 3 + 1], vz = X[u * 3 + 2] - X[d * 3 + 2];
+    let nx = ty * vz - tz * vy, ny = tz * vx - tx * vz, nz = tx * vy - ty * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    let px = X[id * 3] - nx * W, py = X[id * 3 + 1] - ny * W, pz = X[id * 3 + 2] - nz * W;
+    if (j === NR - 1) pz = f.H;
+    pz = Math.max(W, pz);
+    inner.push(add(px, py, pz));
+  }
+  const b0 = [], bc = add(cx[0], cy[0], 0);
+  for (let i = 0; i < NC; i++) b0.push(add(X[i * 3], X[i * 3 + 1], 0));
+  for (let i = 0; i < NC; i++) I.push(bc, b0[(i + 1) % NC], b0[i]);
+  for (let i = 0; i < NC; i++) { const n = (i + 1) % NC; quad(b0[i], b0[n], outer[n], outer[i]); } // zero-height seam keeps the foot edge crisp
+  for (let j = 0; j < NR - 1; j++) for (let i = 0; i < NC; i++) { const n = (i + 1) % NC, a = j * NC; quad(outer[a + i], outer[a + n], outer[a + NC + n], outer[a + NC + i]); }
+  for (let j = 0; j < NR - 1; j++) for (let i = 0; i < NC; i++) { const n = (i + 1) % NC, a = j * NC; quad(inner[a + i], inner[a + NC + i], inner[a + NC + n], inner[a + n]); }
+  const lt = (NR - 1) * NC;
+  for (let i = 0; i < NC; i++) { const n = (i + 1) % NC; quad(outer[lt + i], outer[lt + n], inner[lt + n], inner[lt + i]); } // rim
+  let fx = 0, fy = 0; for (let i = 0; i < NC; i++) { fx += P[inner[i] * 3]; fy += P[inner[i] * 3 + 1]; }
+  const fc = add(fx / NC, fy / NC, W);
+  for (let i = 0; i < NC; i++) I.push(fc, inner[i], inner[(i + 1) % NC]); // inside floor, faces up
+  return { positions: new Float32Array(P), indices: new Uint32Array(I) };
+}
+// radius of the pour spare at angle a: the mouth ring continued straight up, plus a small raised ridge on every parting line.
+// The ridge tip sits exactly on the seam and each flank leans toward its own mold part, so it adds draft, never an undercut.
+// It lives only on the spare, which is cut off the cast, so the vase itself is untouched.
+function markGeom(f) { const hw = 2.2, r = mouthMeanR(f); return { h: 1.6, half: hw / Math.max(1, r) }; }
+function mouthMeanR(f) { let s = 0; for (let i = 0; i < f.NC; i++) s += f.rho[(f.NR - 1) * f.NC + i]; return s / f.NC; }
+function spareRad(f, a) {
+  const r0 = ringRho(f, f.NR - 1, a);
+  if (!f.marks || !f.marks.length) return r0;
+  const g = markGeom(f); let best = Infinity;
+  for (const s of f.marks) best = Math.min(best, Math.abs(wrapPi(a - s)));
+  return r0 + g.h * Math.max(0, 1 - best / g.half);
+}
+function spareAngles(f) {
+  const { NC, NR, phi } = f, out = Array.from(phi.subarray((NR - 1) * NC, NR * NC));
+  if (f.marks) for (const s of f.marks) {
+    let bi = 0, bd = Infinity; for (let i = 0; i < NC; i++) { const d = Math.abs(wrapPi(out[i] - s)); if (d < bd) { bd = d; bi = i; } }
+    out[bi] = out[bi] + wrapPi(s - out[bi]);
+  }
+  return out;
+}
+function ringRho(f, j, a) { // interpolate polar radius of row j at angle a
+  const { NC, phi, rho } = f, o = j * NC, p0 = phi[o];
+  const r = mod(a - p0, TAU) + p0;
+  let lo = 0, hi = NC; // find last i with phi<=r
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (phi[o + m] <= r) lo = m; else hi = m; }
+  const a0 = phi[o + lo], a1 = lo + 1 < NC ? phi[o + lo + 1] : p0 + TAU, r1 = lo + 1 < NC ? rho[o + lo + 1] : rho[o];
+  return rho[o + lo] + (r1 - rho[o + lo]) * (r - a0) / Math.max(1e-9, a1 - a0);
+}
+function moldInfo(f, an) {
+  const wall = f.p.plasterWall;
+  let R = 0; for (let j = 0; j < f.NR; j++) for (let i = 0; i < f.NC; i++) R = Math.max(R, Math.hypot(f.cx[j], f.cy[j]) + f.rho[j * f.NC + i]);
+  R = Math.max(R, Math.hypot(f.cx[f.NR - 1], f.cy[f.NR - 1]) + mouthMeanR(f) * 1.3 + 3);
+  const Rc = R + wall, Hm = f.H + f.spareH + wall;
+  return { Rc, Hm, zBot: -wall, zTop: f.H + f.spareH, parts: an ? an.seams.N + 1 : null };
+}
+// Plaster mold: N side parts around the form (pulled outward) plus one base plate (pulled down).
+// Side parts run from the foot to the top of the spare; the spare opening at the top is where you pour.
+function moldPieces(f, an, A = 48, rowStep = 1) {
+  const { Rc, zBot, zTop } = moldInfo(f, an), N = an.seams.N, out = [];
+  const rows = [], last = f.NR - 1, sigN = an.seams.sig[last], c1 = [f.cx[last], f.cy[last]];
+  for (let j = 0; j < f.NR; j += rowStep) rows.push({ z: f.z[j], c: [f.cx[j], f.cy[j]], r: a => ringRho(f, j, a), sig: an.seams.sig[j] });
+  if (last % rowStep) rows.push({ z: f.z[last], c: c1, r: a => ringRho(f, last, a), sig: sigN });
+  rows.push({ z: f.H + RAMP, c: c1, r: a => spareRad(f, a), sig: sigN });
+  rows.push({ z: zTop, c: c1, r: a => spareRad(f, a), sig: sigN });
+  for (let k = 0; k < N; k++) {
+    const P = [], I = [], L = 2 * (A + 1);
+    for (const row of rows) {
+      const a0 = row.sig[k], a1 = row.sig[(k + 1) % N] + (k + 1 === N ? TAU : 0);
+      const inner = [], outer = [];
+      for (let s = 0; s <= A; s++) {
+        const a = a0 + (a1 - a0) * s / A, ca = Math.cos(a), sa = Math.sin(a), ri = Math.max(0.05, row.r(a));
+        inner.push([row.c[0] + ri * ca, row.c[1] + ri * sa]);
+        const ce = row.c[0] * ca + row.c[1] * sa, lam = -ce + Math.sqrt(ce * ce - (row.c[0] ** 2 + row.c[1] ** 2) + Rc * Rc);
+        outer.push([row.c[0] + lam * ca, row.c[1] + lam * sa]);
+      }
+      for (let s = 0; s <= A; s++) P.push(inner[s][0], inner[s][1], row.z);
+      for (let s = A; s >= 0; s--) P.push(outer[s][0], outer[s][1], row.z);
+    }
+    for (let r = 0; r < rows.length - 1; r++) for (let q = 0; q < L; q++) {
+      const n = (q + 1) % L, a = r * L + q, b = r * L + n, c = (r + 1) * L + n, d = (r + 1) * L + q;
+      I.push(a, c, b, a, d, c);
+    }
+    const capTri = (base, flip) => { for (let s = 0; s < A; s++) { const i0 = base + s, i1 = base + s + 1, o0 = base + L - 1 - s, o1 = base + L - 2 - s; if (flip) I.push(i0, i1, o1, i0, o1, o0); else I.push(i0, o1, i1, i0, o0, o1); } };
+    capTri(0, true); capTri((rows.length - 1) * L, false);
+    out.push({ positions: new Float32Array(P), indices: new Uint32Array(I), pull: an.seams.psi[k], kind: 'side' });
+  }
+  // base plate: a disc under the whole mold; the flat foot of the vase stands on it
+  const S = Math.max(96, A * 2), P = [], I = [];
+  for (const zz of [zBot, 0]) for (let s = 0; s < S; s++) { const a = s / S * TAU; P.push(Rc * Math.cos(a), Rc * Math.sin(a), zz); }
+  P.push(0, 0, zBot, 0, 0, 0); const cb = 2 * S, ct = 2 * S + 1;
+  for (let s = 0; s < S; s++) { const n = (s + 1) % S; I.push(cb, n, s); I.push(ct, S + s, S + n); I.push(s, n, S + n, s, S + n, S + s); }
+  out.push({ positions: new Float32Array(P), indices: new Uint32Array(I), pull: null, kind: 'base' });
+  return out;
+}
+function seamLines(f, an) { // polylines of the parting lines on the form surface and up the spare
+  const lines = [], last = f.NR - 1;
+  for (let k = 0; k < an.seams.N; k++) {
+    const pts = [];
+    for (let j = 0; j < f.NR; j++) { const a = an.seams.sig[j][k], r = ringRho(f, j, a); pts.push([f.cx[j] + r * Math.cos(a), f.cy[j] + r * Math.sin(a), f.z[j]]); }
+    const s = an.seams.sig[last][k], r = spareRad(f, s);
+    pts.push([f.cx[last] + r * Math.cos(s), f.cy[last] + r * Math.sin(s), f.H + RAMP]);
+    pts.push([f.cx[last] + r * Math.cos(s), f.cy[last] + r * Math.sin(s), f.H + f.spareH]);
+    lines.push(pts);
+  }
+  return lines;
+}
+function volume(m) { const P = m.positions, I = m.indices; let v = 0; for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3; v += (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6; } return v; }
+function stl(m, name = 'vasa') {
+  const P = m.positions, I = m.indices, nt = I.length / 3, buf = new ArrayBuffer(84 + nt * 50), dv = new DataView(buf);
+  const hdr = ('vasa ' + name).slice(0, 79); for (let i = 0; i < hdr.length; i++) dv.setUint8(i, hdr.charCodeAt(i) & 127);
+  dv.setUint32(80, nt, true); let o = 84;
+  for (let t = 0; t < nt; t++) {
+    const a = I[3 * t] * 3, b = I[3 * t + 1] * 3, c = I[3 * t + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+    dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true); o += 12;
+    for (const q of [a, b, c]) { dv.setFloat32(o, P[q], true); dv.setFloat32(o + 4, P[q + 1], true); dv.setFloat32(o + 8, P[q + 2], true); o += 12; }
+    o += 2;
+  }
+  return new Uint8Array(buf);
+}
+function checkClosed(m) { // every edge used exactly once in each direction
+  const I = m.indices, E = new Map(); let bad = 0;
+  for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = I[t + e], b = I[t + (e + 1) % 3], key = a + ',' + b; E.set(key, (E.get(key) || 0) + 1); }
+  for (const [key, n] of E) { const [a, b] = key.split(','); if (n !== 1 || E.get(b + ',' + a) !== 1) bad++; }
+  return bad;
+}
+// ---------- variations: deterministic from (parent, series, index, strength, what varies) ----------
+// ---------- use: capacity, weight, stability (all in fired millimetres) ----------
+// Thin-shell estimate: the clay shell is outer area x wall; the water fills the inside up to the rim.
+function stats(f) {
+  const { NC, NR, rho, phi, cx, cy, z, k } = f, p = f.p, W = p.wall, s = 1 / k;
+  const pt = (j, i) => { const id = j * NC + i; return [(cx[j] + rho[id] * Math.cos(phi[id])) * s, (cy[j] + rho[id] * Math.sin(phi[id])) * s, z[j] * s]; };
+  let A = 0, Ac = [0, 0, 0];
+  for (let j = 0; j < NR - 1; j++) for (let i = 0; i < NC; i++) {
+    const n = (i + 1) % NC, a = pt(j, i), b = pt(j, n), c = pt(j + 1, n), d = pt(j + 1, i);
+    for (const [u, v, w] of [[a, b, c], [a, c, d]]) {
+      const ux = v[0] - u[0], uy = v[1] - u[1], uz = v[2] - u[2], vx = w[0] - u[0], vy = w[1] - u[1], vz = w[2] - u[2];
+      const ar = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+      A += ar; for (let q = 0; q < 3; q++) Ac[q] += ar * (u[q] + v[q] + w[q]) / 3;
+    }
+  }
+  // foot polygon (contact ring) and its area
+  const foot = []; for (let i = 0; i < NC; i++) foot.push(pt(0, i));
+  let fa = 0, fcx = 0, fcy = 0;
+  for (let i = 0; i < NC; i++) { const a = foot[i], b = foot[(i + 1) % NC], c = a[0] * b[1] - b[0] * a[1]; fa += c; fcx += (a[0] + b[0]) * c; fcy += (a[1] + b[1]) * c; }
+  fa /= 2; fcx /= 6 * fa; fcy /= 6 * fa;
+  A += Math.abs(fa); Ac[0] += Math.abs(fa) * fcx; Ac[1] += Math.abs(fa) * fcy; // foot disc at z = 0
+  const shellC = Ac.map(v => v / A), shellG = A * W / 1000 * 2.4; // g: fired porcelain about 2.4 g/cm3
+  // water: ring cross-sections shrunk by the wall, from the inside floor to the rim
+  let V = 0, Vc = [0, 0, 0];
+  for (let j = 0; j < NR - 1; j++) {
+    const z0 = z[j] * s, z1 = z[j + 1] * s, lo = Math.max(z0, W); if (z1 <= lo) continue;
+    const sec = jj => { let a = 0, mr = 0; for (let i = 0; i < NC; i++) { const r0 = rho[jj * NC + i] * s, r1 = rho[jj * NC + (i + 1) % NC] * s; a += 0.5 * r0 * r1 * Math.sin(phi[jj * NC + (i + 1) % NC] - phi[jj * NC + i] + (i + 1 === NC ? TAU : 0)); mr += r0; } mr /= NC; return a * Math.max(0, (mr - W) / mr) ** 2; };
+    const ar = (sec(j) + sec(j + 1)) / 2, dv = ar * (z1 - lo);
+    V += dv; Vc[0] += dv * (cx[j] + cx[j + 1]) / 2 * s; Vc[1] += dv * (cy[j] + cy[j + 1]) / 2 * s; Vc[2] += dv * (lo + z1) / 2;
+  }
+  const waterC = V > 0 ? Vc.map(v => v / V) : shellC, waterG = V / 1000;
+  const fullC = [0, 1, 2].map(q => (shellC[q] * shellG + waterC[q] * waterG) / (shellG + waterG));
+  // distance from a point to the nearest foot edge (negative if outside the foot)
+  const inside = (x, y) => { let c = false; for (let i = 0, j = NC - 1; i < NC; j = i++) { const a = foot[i], b = foot[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const edge = (x, y) => { let m = Infinity; for (let i = 0; i < NC; i++) { const a = foot[i], b = foot[(i + 1) % NC], ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1); m = Math.min(m, Math.hypot(a[0] + t * ex - x, a[1] + t * ey - y)); } return inside(x, y) ? m : -m; };
+  const tip = c => Math.atan2(edge(c[0], c[1]), Math.max(1, c[2])) * 180 / Math.PI;
+  let fx0 = Infinity, fx1 = -Infinity, fy0 = Infinity, fy1 = -Infinity; for (const q of foot) { fx0 = Math.min(fx0, q[0]); fx1 = Math.max(fx1, q[0]); fy0 = Math.min(fy0, q[1]); fy1 = Math.max(fy1, q[1]); }
+  return { capacityL: V / 1e6, shellKg: shellG / 1000, fullKg: (shellG + waterG) / 1000, tipEmpty: tip(shellC), tipFull: tip(fullC), footW: fx1 - fx0, footD: fy1 - fy0, footArea: Math.abs(fa) / 100, areaCm2: A / 100 };
+}
+// ---------- variations: deterministic from (parent, series, index, strength, what varies) ----------
+const STRENGTH = { subtle: 0.35, medium: 0.7, bold: 1.2 };
+function vary(parent, opt) {
+  const a = STRENGTH[opt.strength] || 0.7, vs = opt.vary || {};
+  const r = rng(opt.series * 1013 + opt.index * 7919 + 17), j = x => (r() * 2 - 1) * x;
+  const p = JSON.parse(JSON.stringify(parent));
+  const prof = parent.profile.map(() => j(0.1 * a)), lip = j(2 * a), foot = j(0.04 * a);
+  const surf = { seed: 1 + Math.floor(r() * 98), irr: j(0.1 * a), lob: Math.round(j(2.2 * a)), lobD: j(0.04 * a), lobS: j(0.8 * a), bmp: Math.round(j(3 * a)), bmpH: j(0.04 * a), str: Math.round(j(1.5 * a)), strD: j(0.01 * a), addLobes: r() < 0.2 * a, addBumps: r() < 0.12 * a };
+  const tw = j(60 * a), ln = j(0.1 * a), lnd = j(90 * a), sz = j(0.15 * a), wd = j(0.12 * a);
+  if (vs.silhouette) {
+    const sm = prof.map((v, i) => (prof[Math.max(0, i - 1)] + 2 * v + prof[Math.min(prof.length - 1, i + 1)]) / 4);
+    p.profile = parent.profile.map((v, i) => clamp(v + sm[i], 0.12, 1.15));
+    p.lip = clamp((parent.lip || 0) + (parent.lip ? lip : 0), 0, 8); p.foot = clamp(parent.foot + foot, 0, 0.3);
+  }
+  if (vs.surface) {
+    p.seed = surf.seed; p.irregular = clamp(parent.irregular + surf.irr, 0, 0.8);
+    if (parent.lobes > 0) { p.lobes = clamp(parent.lobes + surf.lob, 1, 32); const sg = parent.lobeDepth < 0 ? -1 : 1; p.lobeDepth = sg * clamp(Math.abs(parent.lobeDepth) + surf.lobD, 0.01, 0.3); p.lobeSharp = clamp(parent.lobeSharp + surf.lobS, 0.5, 6); }
+    else if (surf.addLobes) { p.lobes = 4 + Math.abs(surf.lob) * 2; p.lobeDepth = 0.03 + Math.abs(surf.lobD); }
+    if (parent.bumps > 0) { p.bumps = clamp(parent.bumps + surf.bmp, 1, 80); p.bumpHeight = clamp(parent.bumpHeight + surf.bmpH, 0.01, 0.4); }
+    else if (surf.addBumps) { p.bumps = 2 + Math.abs(surf.bmp); p.bumpHeight = 0.06 + Math.abs(surf.bmpH); }
+    if (parent.strata > 0) { p.strata = clamp(parent.strata + surf.str, 1, 14); p.strataDepth = clamp(parent.strataDepth + surf.strD, 0.005, 0.1); }
+  }
+  const irr = { aseed: 1 + Math.floor(r() * 997), fdir: j(70 * a), fsoft: j(0.12 * a), famt: j(0.25 * a), blo: j(0.06 * a), bhi: j(0.06 * a), asym: j(0.12 * a) };
+  if (vs.surface && irregularOn(parent)) {
+    if (parent.asym > 0) { p.asymSeed = irr.aseed; p.asym = clamp(parent.asym + irr.asym, 0.05, 1); }
+    if (parent.face > 0) { p.faceDir = Math.round(mod(parent.faceDir + irr.fdir, 360)); p.faceSoft = clamp(parent.faceSoft + irr.fsoft, 0.05, 1); p.faceBAmt = clamp(parent.faceBAmt + irr.famt, 0.2, 1.5); }
+    if (['bandBase', 'bandMid', 'bandTop'].some(k => parent[k] && parent[k] !== 'asis')) { p.bandLow = clamp(parent.bandLow + irr.blo, 0.1, 0.5); p.bandHigh = clamp(parent.bandHigh + irr.bhi, p.bandLow + 0.1, 0.92); }
+  }
+  if (vs.twist) p.twist = Math.round(clamp(parent.twist + tw, -360, 360));
+  if (vs.lean) { p.lean = clamp(parent.lean + ln * 0.6, 0, 0.4); p.leanDir = Math.round(mod(parent.leanDir + lnd, 360)); }
+  if (vs.size) { p.height = Math.round(clamp(parent.height * (1 + sz), 80, 600)); p.width = Math.round(clamp(parent.width * (1 + wd), 60, 450)); }
+  const code = 'S' + opt.series + '-' + String(opt.index).padStart(2, '0');
+  p.name = (opt.baseName || parent.name) + ' · ' + code; p.preset = null;
+  p.variation = { code, series: opt.series, index: opt.index, strength: opt.strength, vary: vs, parent: opt.baseName || parent.name };
+  return p;
+}
+return { DEFAULTS, KN, markGeom, TREATMENTS, irregularOn, vary, makeProfile, buildForm, analyze, formMesh, firedMesh, moldPieces, moldInfo, seamLines, stats, volume, stl, checkClosed, rng, clamp };
+})();
+
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const D = VC.DEFAULTS;
+const PRESETS = {
+  Classic: {
+    'Meiping': { height: 330, width: 195, profile: [.56, .55, .57, .61, .67, .74, .82, .9, .97, 1, .9, .5, .36], lip: 3, rimClean: .1, seed: 3 },
+    'Yuhuchun': { height: 300, width: 180, profile: [.6, .82, .97, 1, .94, .8, .62, .45, .34, .3, .31, .37, .5], foot: .04, seed: 5 },
+    'Gourd': { height: 330, width: 200, profile: [.55, .8, .97, 1, .92, .68, .47, .55, .67, .67, .55, .38, .32], seed: 8 },
+    'Tianqiuping': { height: 400, width: 280, profile: [.45, .75, .93, 1, .97, .82, .52, .25, .2, .19, .19, .2, .21], seed: 2 },
+    'Garlic head': { height: 340, width: 220, profile: [.5, .82, .98, 1, .9, .62, .33, .26, .25, .27, .36, .4, .3], bandTop: 'melon', bandHigh: .84, bandSoft: .03, rimClean: .03, seed: 4 },
+    'Willow leaf': { height: 360, width: 120, profile: [.55, .6, .68, .78, .88, .96, 1, .98, .9, .75, .58, .45, .5], lip: 2, seed: 6 },
+    'Lantern': { height: 300, width: 190, profile: [.85, .95, .99, 1, 1, 1, 1, .99, .95, .8, .45, .38, .42], lip: 3, seed: 7 },
+    'Phoenix-tail zun': { height: 420, width: 220, profile: [.62, .55, .5, .58, .75, .82, .72, .5, .45, .55, .72, .9, 1], seed: 9 },
+    'Gu beaker': { height: 300, width: 160, profile: [.72, .6, .5, .45, .5, .56, .5, .42, .48, .6, .75, .88, 1], seed: 10 },
+    'Guan jar': { height: 260, width: 260, profile: [.62, .78, .9, .98, 1, .98, .93, .85, .76, .66, .58, .56, .58], lip: 4, seed: 11 },
+    'Moon flask': { height: 300, width: 260, depthRatio: .5, profile: [.5, .76, .92, 1, .98, .9, .75, .5, .27, .22, .22, .24, .27], seed: 12 },
+    'Cong': { height: 300, width: 170, profile: [.9, .95, .98, 1, 1, 1, 1, 1, .98, .9, .55, .44, .46], sides: 4, facet: .95, smoothness: .45, strata: 6, strataDepth: .012, rimClean: .2, seed: 13 },
+    'Melon-lobed': { height: 260, width: 210, profile: [.6, .78, .92, .99, 1, .97, .9, .8, .68, .55, .46, .44, .47], lobes: 8, lobeDepth: .07, lobeSharp: .7, seed: 14 },
+    'Olive': { height: 300, width: 170, profile: [.5, .68, .82, .92, .98, 1, 1, .97, .9, .78, .62, .5, .48], seed: 15 },
+    'Mallet': { height: 380, width: 160, profile: [.95, .97, .98, .99, 1, 1, 1, .99, .9, .42, .36, .38, .5], lip: 3, seed: 16 },
+  },
+  Abstract: {
+    'Eroded Vessel': { height: 300, width: 190, profile: [.66, .8, .92, .98, 1, .96, .88, .78, .66, .55, .48, .46, .48], strata: 6, strataDepth: .045, irregular: .35, detail: 3, seed: 27 },
+    'Driftwood': { height: 360, width: 150, profile: [.75, .72, .7, .74, .8, .82, .78, .7, .62, .56, .52, .52, .55], lobes: 3, lobeDepth: .16, lobeSharp: 2, twist: 160, irregular: .3, detail: 3, lean: .12, leanDir: 30, seed: 11 },
+    'Folded Coral': { height: 280, width: 210, profile: [.55, .66, .78, .88, .96, 1, .98, .92, .84, .76, .7, .68, .7], lobes: 9, lobeDepth: .14, lobeSharp: 2.5, twist: 70, irregular: .2, seed: 8 },
+    'Spiral Flutes': { height: 340, width: 170, profile: [.7, .82, .93, 1, .98, .9, .78, .64, .52, .45, .42, .44, .5], lobes: 14, lobeDepth: -.05, lobeSharp: 2.5, twist: 140, seed: 3 },
+    'Two Moons': { height: 300, width: 200, profile: [.62, .8, .93, 1, .98, .9, .78, .64, .52, .44, .4, .4, .43], irregular: .05, face: 1, faceB: 'erosion', faceDir: 200, faceSoft: .12, faceBAmt: 1, seed: 12 },
+    'Weathered Column': { height: 420, width: 170, profile: [.85, .84, .85, .88, .9, .88, .84, .8, .74, .66, .58, .54, .56], irregular: .05, bandBase: 'strata', bandMid: 'smooth', bandTop: 'folds', bandLow: .32, bandHigh: .68, bandSoft: .05, asym: .4, asymSeed: 6, seed: 4 },
+    'Wind Stone': { height: 260, width: 220, depthRatio: .85, profile: [.62, .8, .94, 1, .98, .9, .78, .66, .56, .48, .44, .43, .45], irregular: .25, detail: 3, bumps: 8, bumpHeight: .12, face: .9, faceB: 'ripples', faceDir: 90, faceSoft: .35, faceBAmt: 1, asym: .6, asymSeed: 13, seed: 19 },
+    'Twisted Prism': { height: 320, width: 160, profile: [.88, .9, .93, .96, .98, 1, 1, .98, .94, .86, .74, .66, .66], sides: 6, facet: 1, twist: 60, smoothness: .5, rimClean: .12, seed: 1 },
+    'Leaning Bottle': { height: 380, width: 190, profile: [.62, .85, .98, 1, .92, .72, .5, .36, .3, .28, .28, .3, .34], push: .2, pushDir: 40, pushHeight: .3, lean: .18, leanDir: 220, irregular: .15, seed: 21 },
+    'Hammered Jar': { height: 250, width: 230, profile: [.62, .8, .92, .99, 1, .97, .9, .8, .7, .62, .57, .56, .58], bumps: 70, bumpSize: .07, bumpHeight: .03, irregular: .1, smoothness: .35, seed: 33 },
+    'Pleated Tower': { height: 460, width: 150, profile: [.8, .78, .8, .86, .92, .96, .94, .86, .76, .68, .62, .6, .64], lobes: 24, lobeDepth: .03, lobeSharp: 3, twist: -40, seed: 5 },
+    'Split Vessel': { height: 330, width: 190, profile: [.6, .8, .95, 1, .97, .88, .74, .6, .5, .44, .42, .43, .46], sides: 6, facet: 1, smoothness: .45, face: 1, faceB: 'smooth', faceDir: 0, faceSoft: .05, bandTop: 'ribs', bandHigh: .8, asym: .3, asymSeed: 2, seed: 9 },
+  },
+};
+const IRR_KEYS = ['face', 'faceDir', 'faceSoft', 'faceB', 'faceBAmt', 'bandBase', 'bandMid', 'bandTop', 'bandLow', 'bandHigh', 'bandSoft', 'asym', 'asymSeed', 'asymShape'];
+const irrDefaults = () => Object.fromEntries(IRR_KEYS.map(k => [k, D[k]]));
+const FORM_KEYS = [...IRR_KEYS, 'seed', 'height', 'width', 'depthRatio', 'profile', 'foot', 'footClean', 'rimClean', 'lip', 'lobes', 'lobeDepth', 'lobeSharp', 'twist', 'irregular', 'detail', 'bumps', 'bumpSize', 'bumpHeight', 'strata', 'strataDepth', 'lean', 'leanDir', 'sides', 'facet', 'push', 'pushDir', 'pushHeight', 'smoothness'];
+const presetParams = (name) => { for (const g in PRESETS) if (PRESETS[g][name]) return PRESETS[g][name]; };
+const formFrom = (o) => { const r = {}; FORM_KEYS.forEach(k => r[k] = k === 'profile' ? D.profile.slice() : D[k]); Object.assign(r, JSON.parse(JSON.stringify(o))); return r; };
+
+let P = { ...D, ...formFrom(presetParams('Yuhuchun')), name: 'Yuhuchun', preset: 'Yuhuchun', exportRes: 'std' };
+let view = 'porcelain';
+
+// ---------- sliders ----------
+const SL = {
+  surface: [['smoothness', 'Smoothing', 0, 1, .01, v => Math.round(v * 100) + '%']],
+  size: [['height', 'Height', 60, 600, 1, v => v + ' mm'], ['width', 'Width', 60, 450, 1, v => v + ' mm'], ['depthRatio', 'Depth / width', .5, 1.2, .01, v => Math.round(v * 100) + '%']],
+  sil: [['foot', 'Foot bevel', 0, .3, .01, v => v ? Math.round(v * 100) + '%' : 'none'], ['lip', 'Rolled lip', 0, 8, .5, v => v ? v + ' mm' : 'none'], ['rimClean', 'Clean rim zone', 0, .3, .01, v => v ? Math.round(v * 100) + '%' : 'off'], ['footClean', 'Clean foot zone', 0, .3, .01, v => v ? Math.round(v * 100) + '%' : 'off']],
+  sculpt: [['twist', 'Twist', -360, 360, 1, v => v + '°'], ['lobes', 'Ribs / lobes', 0, 32, 1, v => v], ['lobeDepth', 'Depth', -.2, .3, .005, v => v < 0 ? 'flutes ' + Math.round(-v * 100) + '%' : v > 0 ? Math.round(v * 100) + '%' : 'off'], ['lobeSharp', 'Sharpness', .5, 6, .1, v => v.toFixed(1)],
+    ['sides', 'Facets', 0, 12, 1, v => v < 3 ? 'round' : v + ' sides'], ['facet', 'Facet amount', 0, 1, .01, v => Math.round(v * 100) + '%'],
+    ['irregular', 'Organic wobble', 0, .8, .01, v => Math.round(v * 100) + '%'], ['detail', 'Wobble scale', 1, 6, 1, v => ['', 'broad', 'soft', 'medium', 'busy', 'fine', 'finest'][v]],
+    ['bumps', 'Nodules / hammer', 0, 80, 1, v => v], ['bumpSize', 'Nodule size', .04, .45, .01, v => Math.round(v * 100) + '%'], ['bumpHeight', 'Nodule height', 0, .4, .01, v => Math.round(v * 100) + '%'],
+    ['strata', 'Rings / strata', 0, 14, 1, v => v], ['strataDepth', 'Strata depth', 0, .1, .002, v => (v * 100).toFixed(1) + '%'],
+    ['lean', 'Lean', 0, .4, .01, v => Math.round(v * 100) + '%'], ['leanDir', 'Lean direction', 0, 359, 1, v => v + '°'],
+    ['push', 'Swell', -.3, .4, .01, v => Math.round(v * 100) + '%'], ['pushDir', 'Swell direction', 0, 359, 1, v => v + '°'], ['pushHeight', 'Swell height', 0, 1, .01, v => Math.round(v * 100) + '%'],
+    ['seed', 'Variation', 1, 99, 1, v => '#' + v]],
+  face: [['face', 'Amount', 0, 1, .01, v => v ? Math.round(v * 100) + '%' : 'off'], ['faceDir', 'Facing', 0, 359, 1, v => v + '°'], ['faceSoft', 'Border', .03, 1, .01, v => v < .15 ? 'sharp' : v < .5 ? 'soft' : 'gradual'], ['faceBAmt', 'Strength', 0, 1.5, .01, v => Math.round(v * 100) + '%']],
+  band: [['bandLow', 'Base ends at', .1, .5, .01, v => Math.round(v * 100) + '%'], ['bandHigh', 'Top starts at', .5, .95, .01, v => Math.round(v * 100) + '%'], ['bandSoft', 'Band blend', .01, .2, .005, v => v < .04 ? 'sharp' : v < .1 ? 'soft' : 'gradual']],
+  asym: [['asym', 'Unevenness', 0, 1, .01, v => v ? Math.round(v * 100) + '%' : 'off'], ['asymSeed', 'Pattern', 1, 99, 1, v => '#' + v]],
+  clay: [['shrink', 'Total shrinkage', 5, 25, .5, v => v + '%']],
+  open: [['mouthMin', 'Min clear opening', 40, 160, 1, v => 'Ø' + v + ' mm'], ['wall', 'Cast wall (fired)', 2, 10, .5, v => v + ' mm'], ['spareHeight', 'Spare height (print)', 20, 100, 1, v => v + ' mm']],
+  mold: [['moldMax', 'Most side parts', 2, 6, 1, v => v + ' + base'], ['moldParts', 'Side parts', 2, 6, 1, v => v + ' + base'], ['seamRotation', 'Seam rotation', 0, 359, 1, v => v + '°'], ['draft', 'Min draft angle', 0, 8, .5, v => v + '°']],
+  mold2: [['plasterWall', 'Plaster wall', 15, 80, 1, v => v + ' mm']],
+};
+const inputs = {};
+for (const [g, list] of Object.entries(SL)) {
+  const host = $('#sl-' + g);
+  host.innerHTML = list.map(([k, lab, mn, mx, st]) => `<div class="row" id="r-${k}"><label for="s-${k}">${lab}</label><input type="range" id="s-${k}" min="${mn}" max="${mx}" step="${st}"><output id="o-${k}"></output></div>`).join('');
+  for (const [k, , , , , fmt] of list) {
+    const el = $('#s-' + k); inputs[k] = { el, fmt };
+    el.addEventListener('input', () => { P[k] = +el.value; $('#o-' + k).textContent = fmt(P[k]); change(k); });
+    el.addEventListener('change', () => pushHistory());
+  }
+}
+const TOPTS = Object.entries(VC.TREATMENTS);
+for (const k of ['faceB', 'bandTop', 'bandMid', 'bandBase']) {
+  const el = $('#sel-' + k);
+  el.innerHTML = TOPTS.filter(([n]) => k !== 'faceB' || n !== 'asis').map(([n, t]) => `<option value="${n}">${k !== 'faceB' && n === 'asis' ? 'Same as main surface' : t.label}</option>`).join('');
+  el.addEventListener('change', () => { P[k] = el.value; if (k === 'faceB' && !P.face) P.face = 1; syncUI(); change(k); pushHistory(); });
+}
+$('#asymShape').addEventListener('change', e => { P.asymShape = e.target.checked; if (P.asymShape && !P.asym) P.asym = .5; syncUI(); change('asymShape'); pushHistory(); });
+function syncIrr() {
+  for (const k of ['faceB', 'bandTop', 'bandMid', 'bandBase']) $('#sel-' + k).value = P[k] || (k === 'faceB' ? 'smooth' : 'asis');
+  $('#asymShape').checked = !!P.asymShape;
+  $('#sl-face').classList.toggle('irr-off', !P.face);
+  $('#sl-band').classList.toggle('irr-off', !['bandTop', 'bandMid', 'bandBase'].some(k => P[k] && P[k] !== 'asis'));
+  $('#r-asymSeed').classList.toggle('irr-off', !P.asym);
+}
+function syncUI() {
+  syncClay(); syncIrr();
+  for (const k in inputs) { inputs[k].el.value = P[k]; $('#o-' + k).textContent = inputs[k].fmt(+P[k]); }
+  $('#name').value = P.name;
+  setSeg('#finish', P.smoothness >= .85 ? '1' : P.smoothness >= .45 ? '0.6' : P.smoothness <= .3 ? '0.25' : null);
+  setSeg('#moldMode', P.moldMode); setSeg('#seamMode', P.seamMode); setSeg('#res', P.exportRes);
+  $('#adapt').checked = !!P.adapt; $('#seamMarks').checked = P.seamMarks !== false;
+  $('#r-moldParts').hidden = P.moldMode !== 'fixed'; $('#r-seamRotation').hidden = P.moldMode !== 'fixed'; $('#r-moldMax').hidden = P.moldMode === 'fixed';
+  document.querySelectorAll('#presets .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.v === P.preset));
+  $('#seamNote').textContent = P.seamMode === 'curved' ? 'Each seam slides along the silhouette of the form, so fewer areas lock. Build your clay bed along the line shown.' : 'Flat vertical seams, easiest to set up with a straight clay wall.';
+  const n = ({ std: [360, 380], fine: [540, 560], ultra: [720, 760] })[P.exportRes]; $('#resNote').textContent = `About ${Math.round(n[0] * n[1] * 2 / 1000)}k triangles. Surface deviation from the true curve stays far below a print layer.`;
+  drawProfile();
+}
+function setSeg(sel, v) { document.querySelectorAll(sel + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+function seg(sel, fn) { document.querySelectorAll(sel + ' button').forEach(b => b.addEventListener('click', () => { fn(b.dataset.v); pushHistory(); syncUI(); })); }
+seg('#finish', v => { P.smoothness = +v; change('smoothness'); });
+seg('#moldMode', v => { P.moldMode = v; change('mold'); });
+seg('#seamMode', v => { P.seamMode = v; change('mold'); });
+seg('#res', v => { P.exportRes = v; });
+$('#adapt').addEventListener('change', e => { P.adapt = e.target.checked; change('mold'); pushHistory(); });
+$('#seamMarks').addEventListener('change', e => { P.seamMarks = e.target.checked; change('mold'); pushHistory(); });
+$('#name').addEventListener('change', e => { P.name = e.target.value.trim() || 'Untitled'; });
+
+// presets
+$('#presets').innerHTML = Object.entries(PRESETS).map(([g, items]) => `<div class="grp">${g}</div><div class="chips">${Object.keys(items).map(n => `<button class="chip" data-v="${n}">${n}</button>`).join('')}</div>`).join('');
+document.querySelectorAll('#presets .chip').forEach(c => c.addEventListener('click', () => { P = { ...P, ...formFrom(presetParams(c.dataset.v)), name: c.dataset.v, preset: c.dataset.v, variation: undefined }; pushHistory(); syncUI(); change('all'); }));
+const rnd = Math.random;
+$('#random').addEventListener('click', () => {
+  const pickOf = g => { const n = Object.keys(PRESETS[g]); return n[Math.floor(rnd() * n.length)]; };
+  const mode = rnd(), base = pickOf(mode < .5 ? 'Classic' : 'Abstract');
+  const f = formFrom(presetParams(base)), j = (v, a, lo, hi) => Math.min(hi, Math.max(lo, v + (rnd() * 2 - 1) * a));
+  let label = 'Variation of ' + base;
+  if (mode >= .7) { // hybrid: a classic silhouette wearing an abstract surface
+    const cl = pickOf('Classic'), c = presetParams(cl); f.profile = c.profile.slice(); f.height = c.height; f.width = c.width; f.depthRatio = c.depthRatio || 1; f.lip = c.lip || 0; label = cl + ' × ' + base;
+  }
+  f.seed = 1 + Math.floor(rnd() * 98);
+  const jit = f.profile.map(() => (rnd() * 2 - 1) * .1); f.profile = f.profile.map((v, i) => Math.min(1.15, Math.max(.12, v + (jit[Math.max(0, i - 1)] + 2 * jit[i] + jit[Math.min(12, i + 1)]) / 4 * 1.6)));
+  f.twist = Math.round(j(f.twist, 120, -300, 300)); f.irregular = j(f.irregular, .2, 0, .6); f.lobeDepth = j(f.lobeDepth, .06, 0, .25);
+  if (rnd() < .35) { f.bumps = Math.floor(rnd() * 12); f.bumpHeight = .08 + rnd() * .18; }
+  if (rnd() < .25) { f.lean = rnd() * .2; f.leanDir = Math.floor(rnd() * 360); }
+  if (rnd() < .2) { f.lobes = 6 + Math.floor(rnd() * 20); f.lobeDepth = (rnd() < .4 ? -1 : 1) * (.02 + rnd() * .05); f.lobeSharp = .7 + rnd() * 2.5; }
+  if (rnd() < .3) { f.strata = 2 + Math.floor(rnd() * 8); f.strataDepth = .01 + rnd() * .04; }
+  if (!VC.irregularOn(f) && rnd() < .25) irrMix(f);
+  P = { ...P, ...f, name: label, preset: null, variation: undefined }; pushHistory(); syncUI(); change('all');
+});
+function irrMix(f) {
+  const T = Object.keys(VC.TREATMENTS).filter(n => n !== 'asis'), pick = () => T[Math.floor(rnd() * T.length)];
+  IRR_KEYS.forEach(k => f[k] = D[k]);
+  const m = rnd(); // one, two or all three tools
+  if (m < .45 || m > .8) { f.face = .7 + rnd() * .3; f.faceB = pick(); f.faceDir = Math.floor(rnd() * 360); f.faceSoft = .08 + rnd() * .5; f.faceBAmt = .7 + rnd() * .4; }
+  if (m >= .3) { const b = ['bandTop', 'bandMid', 'bandBase']; b.forEach(k => { if (rnd() < .6) f[k] = rnd() < .2 ? 'asis' : pick(); }); f.bandLow = .2 + rnd() * .2; f.bandHigh = .6 + rnd() * .25; f.bandSoft = .03 + rnd() * .1; }
+  f.asym = rnd() < .7 ? .3 + rnd() * .6 : 0; f.asymSeed = 1 + Math.floor(rnd() * 98);
+  if (!VC.irregularOn(f)) { f.asym = .6; }
+  return f;
+}
+$('#irrMix').addEventListener('click', () => { irrMix(P); P.preset = null; P.variation = undefined; if (!/\(mixed\)$/.test(P.name)) P.name = P.name.replace(/ \(edited\)$/, '') + ' (mixed)'; pushHistory(); syncUI(); change('all'); });
+$('#irrOff').addEventListener('click', () => { IRR_KEYS.forEach(k => P[k] = D[k]); pushHistory(); syncUI(); change('face'); });
+$('#mutate').addEventListener('click', () => {
+  const j = (v, a, lo, hi) => Math.min(hi, Math.max(lo, v + (rnd() * 2 - 1) * a));
+  P.profile = P.profile.map(v => j(v, .05, .12, 1.15)); P.twist = Math.round(j(P.twist, 25, -360, 360)); P.irregular = j(P.irregular, .05, 0, .8);
+  if (P.lobeDepth) P.lobeDepth = j(P.lobeDepth, .015, -.2, .3); P.preset = null;
+  pushHistory(); syncUI(); change('all');
+});
+
+// history
+const hist = [], fut = [];
+let lastSnap = JSON.stringify(P);
+function pushHistory() { const s = JSON.stringify(P); if (s === lastSnap) return; hist.push(lastSnap); if (hist.length > 80) hist.shift(); fut.length = 0; lastSnap = s; updUndo(); }
+function updUndo() { $('#undo').disabled = !hist.length; $('#redo').disabled = !fut.length; }
+$('#undo').addEventListener('click', () => { if (!hist.length) return; fut.push(lastSnap); lastSnap = hist.pop(); P = JSON.parse(lastSnap); updUndo(); syncUI(); change('all'); });
+$('#redo').addEventListener('click', () => { if (!fut.length) return; hist.push(lastSnap); lastSnap = fut.pop(); P = JSON.parse(lastSnap); updUndo(); syncUI(); change('all'); });
+addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && e.target.tagName !== 'INPUT') { e.preventDefault(); (e.shiftKey ? $('#redo') : $('#undo')).click(); } });
+
+// tabs
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'pane-' + b.dataset.tab);
+  if (b.dataset.tab === 'mold' && view === 'porcelain') setView('undercut');
+  else if (['shape', 'base', 'series'].includes(b.dataset.tab) && (view === 'undercut' || view === 'mold')) setView('porcelain');
+}));
+
+// ---------- profile editor ----------
+const pc = $('#prof'); let drag = -1;
+function profGeom() { const r = pc.getBoundingClientRect(), dpr = devicePixelRatio || 1; return { W: r.width, H: r.height, dpr, pad: 16 }; }
+function drawProfile() {
+  const { W, H, dpr, pad } = profGeom(); if (!W) return;
+  pc.width = W * dpr; pc.height = H * dpr; const g = pc.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const cs = getComputedStyle(document.body), ink = cs.color, jade = '#2f7d69';
+  const prof = VC.makeProfile(P), aspect = P.height / (P.width / 2), n = P.profile.length - 1;
+  const hpx = H - 2 * pad, rpx = Math.min((W / 2 - pad), hpx / aspect), cx = W / 2;
+  const Y = t => H - pad - t * hpx;
+  g.beginPath(); for (let i = 0; i <= 200; i++) { const t = i / 200; g.lineTo(cx + prof(t) * rpx, Y(t)); } for (let i = 200; i >= 0; i--) { const t = i / 200; g.lineTo(cx - prof(t) * rpx, Y(t)); } g.closePath();
+  g.fillStyle = 'rgba(240,236,228,.9)'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1; g.stroke();
+  // narrowest allowed outer radius (clear opening + wall), drawn as dashed lines
+  const rmin = (P.mouthMin / 2 + P.wall) / (P.width / 2) * rpx;
+  g.setLineDash([4, 4]); g.strokeStyle = '#d49a2a'; g.beginPath(); g.moveTo(cx - rmin, Y(0)); g.lineTo(cx - rmin, Y(1)); g.moveTo(cx + rmin, Y(0)); g.lineTo(cx + rmin, Y(1)); g.stroke(); g.setLineDash([]);
+  g.font = '12px Figtree, sans-serif';
+  const scale = pcScale();
+  P.profile.forEach((v, i) => { const t = i / n, x = cx + v * scale * rpx, y = Y(t); g.beginPath(); g.arc(x, y, i === drag ? 8 : 6, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = jade; g.stroke(); });
+  g.fillStyle = ink; g.globalAlpha = .55; g.fillText('foot', 6, H - 4); g.fillText('mouth', 6, 14); g.globalAlpha = 1;
+}
+function pcScale() { const mx = Math.max(...P.profile); return 1 / mx; }
+function pick(e) { const { W, H, pad } = profGeom(), r = pc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const hpx = H - 2 * pad, n = P.profile.length - 1; let best = -1, bd = 1e9; P.profile.forEach((v, i) => { const d = Math.abs(H - pad - i / n * hpx - y); if (d < bd) { bd = d; best = i; } }); return { best, bd, x, y }; }
+pc.addEventListener('pointerdown', e => { const { best, bd } = pick(e); if (bd < 14) drag = best; pc.setPointerCapture(e.pointerId); });
+pc.addEventListener('pointermove', e => {
+  if (drag === -1) return; const { W, H, pad } = profGeom(), r = pc.getBoundingClientRect(), x = e.clientX - r.left;
+  const aspect = P.height / (P.width / 2), hpx = H - 2 * pad, rpx = Math.min(W / 2 - pad, hpx / aspect); const v = Math.abs(x - W / 2) / rpx / pcScale(); P.profile[drag] = Math.min(1.2, Math.max(.12, v));
+  P.preset = null; drawProfile(); change('profile');
+});
+pc.addEventListener('pointerup', () => { drag = -1; drawProfile(); pushHistory(); });
+new ResizeObserver(drawProfile).observe(pc);
+
+// ---------- 3D ----------
+let renderer, scene, camera, controls, group, formMesh, seamGroup, moldGroup, floorGlow, mats = {}, envTex;
+let form = null, an = null, analyzing = false, needAnalyze = true, lastFit = null;
+function init3D() {
+  const cv = $('#view');
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: false });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x22201d);
+  const pm = new THREE.PMREMGenerator(renderer); envTex = pm.fromScene(new THREE.RoomEnvironment(), .04).texture; scene.environment = envTex;
+  camera = new THREE.PerspectiveCamera(30, 1, 1, 20000);
+  controls = new THREE.OrbitControls(camera, cv); controls.enableDamping = true; controls.dampingFactor = .08;
+  const key = new THREE.DirectionalLight(0xffffff, .55); key.position.set(1, 1.6, .8); scene.add(key);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3530, .25));
+  group = new THREE.Group(); group.rotation.x = -Math.PI / 2; scene.add(group);
+  mats.porcelain = new THREE.MeshPhysicalMaterial({ color: 0xe6e2d9, roughness: .34, metalness: 0, clearcoat: .6, clearcoatRoughness: .18, emissive: 0xffb66b, emissiveIntensity: 0 });
+  mats.vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 });
+  mats.pending = new THREE.MeshStandardMaterial({ color: 0x9aa39d, roughness: .6 });
+  clayShader(mats.porcelain);
+  mats.zebra = new THREE.ShaderMaterial({
+    vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `varying vec3 vN; varying vec3 vP; void main(){ vec3 n = normalize(vN); if(!gl_FrontFacing) n = -n; vec3 v = normalize(vP - cameraPosition); vec3 r = reflect(v, n); float s = sin(r.y*28.0); float w = fwidth(s)*1.2; float k = smoothstep(-w, w, s); vec3 c = mix(vec3(0.07), vec3(0.96,0.95,0.92), k); gl_FragColor = vec4(c,1.0); }`,
+    extensions: { derivatives: true }
+  });
+  mats.plaster = new THREE.MeshStandardMaterial({ color: 0xd9d3c6, roughness: .95, transparent: true, opacity: .42, side: THREE.DoubleSide, depthWrite: false });
+  mats.seam = new THREE.LineBasicMaterial({ color: 0x2f7d69 });
+  // turntable
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96), new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 1, envMapIntensity: .15 }));
+  disc.name = 'disc'; scene.add(disc);
+  new ResizeObserver(resize).observe(cv.parentElement); resize();
+  $('#loading').remove();
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+}
+function resize() { const r = $('#view').parentElement.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
+function geomFrom(m, colors) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3)); g.setIndex(new THREE.BufferAttribute(m.indices, 1));
+  if (colors) g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.computeVertexNormals(); return g;
+}
+function fitCamera(force) {
+  const showSpare = view === 'undercut' || view === 'mold', last = form.NR - 1;
+  const H = form.H + (showSpare ? form.spareH : 0), R = form.Wh * 1.15 + Math.abs(form.cx[last]) + Math.abs(form.cy[last]);
+  const key = Math.round(H / 20) + ':' + Math.round(R / 20) + ':' + view;
+  const disc = scene.getObjectByName('disc'); const dr = (view === 'mold' && an ? VC.moldInfo(form, an).Rc * 1.9 : R * 1.25) + 20; disc.scale.set(dr, 6, dr); disc.position.y = view === 'mold' && an ? -FC_MOLD_DROP() - form.p.plasterWall - 3 : -3;
+  if (!force && key === lastFit) return; lastFit = key;
+  const size = Math.max(H, R * 2.2) * (view === 'mold' ? 1.8 : 1);
+  const d = size / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.45;
+  controls.target.set(0, H / 2, 0);
+  camera.position.set(d * .78, H * .5 + d * .32, d * .62); camera.near = d / 50; camera.far = d * 20; camera.updateProjectionMatrix();
+}
+
+// ---------- update pipeline ----------
+let pending = false, analyzeTimer = 0;
+function change(what) { if (what !== 'all' && P.variation && ['mouthMin','wall','spareHeight','shrink','mold','plasterWall','draft','moldMax','moldParts','seamRotation'].indexOf(what) < 0) { P.name = P.name + ' (edited)'; P.variation = undefined; $('#name').value = P.name; } if (what === 'shrink') syncClay(); needAnalyze = true; if (!pending) { pending = true; requestAnimationFrame(rebuild); } clearTimeout(analyzeTimer); analyzeTimer = setTimeout(runAnalysis, 260); }
+function previewRes() { return [176, 190]; }
+function rebuild() {
+  pending = false; if (!renderer) return;
+  const [nc, nr] = previewRes();
+  form = VC.buildForm(P, nc, nr);
+  // while dragging, show the raw form; the mold plan (and any filled undercuts) follows a moment later
+  showForm(null); updateDims(); updateOpening();
+}
+function runAnalysis() {
+  if (!form) return; $('#busy').hidden = false;
+  setTimeout(() => {
+    const [nc, nr] = previewRes(); form = VC.buildForm(P, nc, nr);
+    an = VC.analyze(form); needAnalyze = false; $('#busy').hidden = true;
+    showForm(an); updateDims(); updateMoldPanel(); updateOpening();
+  }, 10);
+}
+const FC_MOLD_DROP = () => 30 + form.H * .08;
+function showForm(a) {
+  const positive = view === 'undercut' || view === 'mold';
+  const m = positive ? VC.formMesh(form) : VC.firedMesh(form);
+  let colors = null;
+  if (a && positive) {
+    colors = new Float32Array(m.positions.length).fill(.55);
+    const cOk = [.62, .8, .72], cLow = [.93, .72, .3], cLock = [.86, .25, .17];
+    for (let i = 0; i < a.state.length; i++) { const c = a.state[i] === 2 ? cLock : a.state[i] === 1 ? cLow : cOk; colors.set(c, (m.vStart + i) * 3); }
+  }
+  const g = geomFrom(m, colors);
+  if (formMesh) { formMesh.geometry.dispose(); group.remove(formMesh); }
+  formMesh = new THREE.Mesh(g, mats.porcelain); formMesh.userData.positive = positive; group.add(formMesh);
+  if (seamGroup) { group.remove(seamGroup); seamGroup.traverse(o => o.geometry && o.geometry.dispose()); seamGroup = null; }
+  if (moldGroup) { group.remove(moldGroup); moldGroup.traverse(o => o.geometry && o.geometry.dispose()); moldGroup = null; }
+  if (a && positive) {
+    seamGroup = new THREE.Group();
+    for (const line of VC.seamLines(form, a)) {
+      const pts = line.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+      const curve = new THREE.CatmullRomCurve3(pts);
+      seamGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(400, pts.length * 2), Math.max(.6, form.H / 400), 6, false), new THREE.MeshBasicMaterial({ color: 0x2f9d80 })));
+    }
+    group.add(seamGroup);
+    if (view === 'mold') buildMold(a);
+  }
+  applyLook(); fitCamera(false);
+}
+function buildMold(a) {
+  {
+    {
+      moldGroup = new THREE.Group();
+      VC.moldPieces(form, a, 36, 3).forEach((pc, k) => {
+        const mesh = new THREE.Mesh(geomFrom(pc), mats.plaster); const e = 18 + form.Wh * .45;
+        if (pc.kind === 'base') mesh.position.set(0, 0, -FC_MOLD_DROP()); else mesh.position.set(Math.cos(pc.pull) * e, Math.sin(pc.pull) * e, 0);
+        moldGroup.add(mesh);
+      });
+      group.add(moldGroup);
+    }
+  }
+}
+function setClayMaterial(m, cl, glazed) {
+  m.color.set(cl.color).convertSRGBToLinear(); m.envMapIntensity = glazed ? 1 : .5; m.roughness = glazed ? .2 : cl.bisque; m.clearcoat = glazed ? .8 : 0; m.clearcoatRoughness = .12;
+  m.sheen = glazed ? 0 : cl.sheen; m.sheenRoughness = .6; m.sheenColor.set(cl.color).convertSRGBToLinear();
+  CU.uSpeck.value = cl.speck; CU.uSpeckColor.value.set(cl.speckColor || '#000').convertSRGBToLinear(); CU.uMottle.value = cl.mottle; CU.uDepth.value.set(...cl.depth);
+}
+function applyLook() {
+  if (!formMesh) return;
+  const hasColors = !!formMesh.geometry.getAttribute('color');
+  formMesh.material = view === 'zebra' ? mats.zebra : view === 'undercut' ? (hasColors ? mats.vc : mats.pending) : mats.porcelain;
+  if (seamGroup) seamGroup.visible = view === 'undercut' || view === 'mold';
+  if (moldGroup) moldGroup.visible = view === 'mold';
+  const glow = 0, cl = clayOf();
+  const glazed = P.finish === 'glazed';
+  setClayMaterial(mats.porcelain, cl, glazed); 
+  mats.porcelain.emissiveIntensity = 0; mats.porcelain.side = THREE.DoubleSide;
+  scene.background.set(0x22201d); renderer.toneMappingExposure = .85;
+  // legend
+  const L = $('#legend');
+  if (view === 'zebra') { L.hidden = false; L.innerHTML = 'Reflection lines show surface quality: smooth, unbroken stripes mean a fair surface. Kinks or wobbles show bumps you would see in a glaze.'; }
+  else if (view === 'undercut' || view === 'mold') {
+    L.hidden = false;
+    if (!an) { L.textContent = 'Planning the mold…'; return; }
+    L.innerHTML = `<div><span class="big">${an.seams.N} side parts + base</span> &nbsp;·&nbsp; ${an.lockPct < .05 ? 'no undercuts' : an.lockPct.toFixed(2) + '% of the surface locks'}</div>
+      <div style="margin-top:5px"><i style="background:#9fcdb7"></i>Releases <i style="background:#ecb84d"></i>Under ${P.draft}° draft <i style="background:#db4029"></i>Locks (undercut) <i style="background:#2f9d80"></i>Parting line</div>`;
+  } else L.hidden = true;
+}
+function setView(v) { const was = formMesh && formMesh.userData.positive; view = v; setSeg('#modes', v); const want = v === 'undercut' || v === 'mold'; if (form && (was !== want || (v === 'mold' && !moldGroup))) showForm(needAnalyze ? null : an); applyLook(); fitCamera(true); }
+document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => setView(b.dataset.v)));
+
+function updateDims() {
+  const k = form.k, ph = form.H + form.spareH, st = VC.stats(form); lastStats = st;
+  let R = 0, xs = [1e9, -1e9], ys = [1e9, -1e9];
+  for (let j = 0; j < form.NR; j++) for (let i = 0; i < form.NC; i++) { const id = j * form.NC + i, x = form.cx[j] + form.rho[id] * Math.cos(form.phi[id]), y = form.cy[j] + form.rho[id] * Math.sin(form.phi[id]); xs[0] = Math.min(xs[0], x); xs[1] = Math.max(xs[1], x); ys[0] = Math.min(ys[0], y); ys[1] = Math.max(ys[1], y); }
+  const px = xs[1] - xs[0], py = ys[1] - ys[0];
+  $('#dims').innerHTML = `Fired <b>${Math.round(px / k)} × ${Math.round(py / k)} × ${Math.round(form.H / k)} mm</b> · holds <b>${st.capacityL.toFixed(1)} L</b><br>Print ${Math.round(px)} × ${Math.round(py)} × ${Math.round(ph)} mm incl. spare<br>${an ? (an.seams.N + 1) + '-part mold (' + an.seams.N + ' sides + base) · ' + (an.lockPct < .05 ? 'no undercuts' : an.lockPct.toFixed(2) + '% locks') : 'planning mold…'}`;
+}
+let lastStats = null;
+function updateOpening() {
+  const msgs = [], st = lastStats || VC.stats(form);
+  const tc = form.clearT > .9 ? 'at the mouth' : form.clearT < .15 ? 'near the foot' : 'at ' + Math.round(form.clearT * 100) + '% of the height';
+  if (form.widened > .2) msgs.push(`<div class="warn">The neck was widened by up to ${form.widened.toFixed(1)} mm to keep a Ø${P.mouthMin} mm clear opening. Widen it in the silhouette to take control of the shape.</div>`);
+  msgs.push(`<div class="ok">Clear opening after firing: Ø${form.mouthClear.toFixed(0)} mm at the mouth, narrowest passage Ø${form.clear.toFixed(0)} mm ${tc} (inside the ${P.wall} mm wall).</div>`);
+  msgs.push(`<p class="note">The spare continues the mouth straight up for ${Math.round(form.spareH)} mm (print): a slip reserve to top up as the plaster drinks.</p>`);
+  $('#openMsg').innerHTML = msgs.join('');
+  $('#useKv').innerHTML = `<span>Capacity</span><span>${st.capacityL.toFixed(2)} L</span><span>Fired weight, empty</span><span>${st.shellKg.toFixed(2)} kg</span><span>Full of water</span><span>${st.fullKg.toFixed(1)} kg</span><span>Foot</span><span>${Math.round(st.footW)} × ${Math.round(st.footD)} mm</span><span>Tips over at (empty / full)</span><span>${Math.max(0, st.tipEmpty).toFixed(0)}° / ${Math.max(0, st.tipFull).toFixed(0)}°</span>`;
+  const tip = Math.min(st.tipEmpty, st.tipFull), um = [];
+  if (tip <= 0) um.push(`<div class="warn">The centre of mass sits outside the foot: this vase will fall over. Reduce the lean or swell, or widen the foot.</div>`);
+  else if (tip < 10) um.push(`<div class="warn">Tips over at only ${tip.toFixed(0)}°. Fine as a sculpture; with flowers and water it may be top-heavy. Widen the foot or lower the belly.</div>`);
+  else um.push(`<div class="ok">Stable: it has to lean ${tip.toFixed(0)}° before it tips, empty or full.</div>`);
+  um.push(`<p class="note">To hold water: ${P.finish === 'glazed' ? 'a liner glaze inside (pour in, swirl, pour out) plus your outer glaze.' : 'jade porcelain fired to full vitrification is close to watertight, but a liner glaze inside is the safe choice.'} Check each piece with a 24-hour water test on paper.</p>`);
+  $('#useMsg').innerHTML = um.join('');
+}
+function updateMoldPanel() {
+  if (!an) return;
+  const mx = Math.max(1, ...an.table.map(t => t.lock));
+  $('#ptable tbody').innerHTML = an.table.map(t => `<tr class="${t.N === an.seams.N ? 'pick' : ''}"><td>${t.N} + base${t.N === an.seams.N ? ' ✓' : ''}</td><td>${t.lock < .05 ? 'none' : t.lock.toFixed(2) + '%'}</td><td><div class="bar"><i style="width:${Math.min(100, t.lock / mx * 100)}%"></i></div></td></tr>`).join('');
+  const mi = VC.moldInfo(form, an), cyl = Math.PI * mi.Rc ** 2 * mi.Hm / 1e6, fv = VC.volume(VC.formMesh(form)) / 1e6, slurry = (cyl - fv) * 1.1;
+  $('#plaster').innerHTML = `<span>Cottle (inside)</span><span>Ø${Math.round(mi.Rc * 2)} × ${Math.round(mi.Hm)} mm</span><span>Plaster</span><span>${(slurry * .926).toFixed(1)} kg</span><span>Water</span><span>${(slurry * .648).toFixed(1)} L</span><span>Slip to fill the mold</span><span>${fv.toFixed(2)} L</span>`;
+  $('#adaptMsg').innerHTML = P.adapt ? (an.before > .05 ? `<div class="ok">Locked area ${an.before.toFixed(2)}% → ${an.lockPct.toFixed(2)}%. Up to ${an.added.toFixed(1)} mm of clay added.</div>` : `<p class="note">Nothing to fill: this form already releases.</p>`) : (an.lockPct > .05 ? `<div class="warn">${an.lockPct.toFixed(2)}% of the surface would lock with ${an.seams.N} parts. Add side parts, switch seams to “Follow the form”, or fill undercuts.</div>` : '');
+  applyLook();
+}
+
+// ---------- export ----------
+let dl = null;
+const __webDl = { save: async ({ filename, data }) => { const u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } };
+(async () => { try { dl = (window.claude && window.claude.use) ? await window.claude.use('downloads') : null; } catch (e) { dl = null; } if (!dl) dl = __webDl; })();
+$('#export').addEventListener('click', async () => {
+  const btn = $('#export'), msg = $('#exMsg'); btn.disabled = true; msg.innerHTML = '<p class="note">Building high-resolution meshes…</p>';
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const [nc, nr] = ({ std: [360, 380], fine: [540, 560], ultra: [720, 760] })[P.exportRes];
+    const f = VC.buildForm(P, nc, nr), a = VC.analyze(f), files = {}, base = (P.name || 'vasa').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'vasa';
+    const m = VC.formMesh(f);
+    if ($('#exForm').checked) files[`${base}-positive.stl`] = VC.stl(m, P.name);
+    if ($('#exMold').checked) VC.moldPieces(f, a, Math.ceil(nc / a.seams.N) + 4, 1).forEach((pc, k) => { const nm = pc.kind === 'base' ? 'mold-base-plate' : `mold-side-${k + 1}-of-${a.seams.N}`; files[`${base}-${nm}.stl`] = VC.stl(pc, nm); });
+    const k = f.k, info = { design: P.name, units: 'mm', shrinkage_percent: P.shrink, fired_height_mm: P.height, print_height_with_spare_mm: +(f.H + f.spareH).toFixed(1), clear_opening_mouth_mm: +f.mouthClear.toFixed(1), narrowest_passage_mm: +f.clear.toFixed(1), wall_mm: P.wall, capacity_litres: +VC.stats(f).capacityL.toFixed(2), mold_side_parts: a.seams.N, mold_parts_total: a.seams.N + 1, locked_area_percent: +a.lockPct.toFixed(3), seam_style: P.seamMode, triangles_positive: m.indices.length / 3 };
+    if ($('#exJson').checked) files[`${base}-settings.json`] = fflate.strToU8(JSON.stringify({ vasa: 1, params: P, summary: info }, null, 2));
+    files['README.txt'] = fflate.strToU8(`Vasa export: ${P.name}\nClay: ${clayOf().name} (${P.finish === 'glazed' ? 'clear glaze' : 'biscuit'}), ${P.shrink}% total shrinkage\n\nAll files in millimetres, Z up. The positive is scaled up by ${P.shrink}% shrinkage, so it fires to ${P.height} mm tall.\nThe vase stands on its flat foot. The collar on top of the mouth is the pour spare (${Math.round(f.spareH)} mm): pour and drain the slip through it, then cut it off at the rim line.\nClear opening after firing: Ø${info.clear_opening_mouth_mm} mm at the mouth, narrowest passage Ø${info.narrowest_passage_mm} mm, with a ${P.wall} mm wall. Holds about ${info.capacity_litres} L.\n${P.seamMarks !== false ? 'The small raised ridges on the pour spare mark where each parting line runs: build the clay bed up to the tip of each ridge, then follow the line down the vase (see the mold-lines picture).\n' : ''}Mold: ${a.seams.N} side parts + 1 base plate, ${P.seamMode === 'curved' ? 'parting lines follow the form' : 'straight vertical seams'}, ${a.lockPct < .05 ? 'no undercuts found' : a.lockPct.toFixed(2) + '% of the surface locks'}.\nMold part files are optional: printable plaster-mold shapes, or a reference for where to put your clay bed.\nWatertight: use a liner glaze inside and test each piece with water for 24 hours.\n${$('#exPics').checked ? 'Pictures: *-mold-lines.png (top view and two side views, parting lines in green, side parts numbered), *-white-porcelain.png and *-black-stoneware.png (renders of the fired, hollow vase).\n' : ''}`);
+    if (!Object.keys(files).length) throw { message: 'Choose at least one file.' };
+    if ($('#exPics').checked) { msg.innerHTML = '<p class="note">Rendering pictures…</p>'; await new Promise(r => setTimeout(r, 20)); Object.assign(files, await exportPictures(f, a, m, base)); applyLook(); }
+    const zip = fflate.zipSync(files, { level: 6 });
+    if (!dl) { msg.innerHTML = '<div class="warn">Downloads are not available in this view. Open the page in claude.ai or the Claude app to save the file.</div>'; return; }
+    msg.innerHTML = `<p class="note">Zip ready: ${(zip.length / 1e6).toFixed(1)} MB. Confirm the download…</p>`;
+    await dl.save({ filename: base + '.zip', data: new Blob([zip], { type: 'application/zip' }) });
+    msg.innerHTML = `<div class="ok">Saved ${base}.zip (${(zip.length / 1e6).toFixed(1)} MB, ${Object.keys(files).length} files).</div>`;
+  } catch (e) {
+    msg.innerHTML = `<div class="warn">${e && e.code === 'declined' ? 'Download cancelled.' : 'Export failed: ' + ((e && e.message) || e)}</div>`;
+  } finally { btn.disabled = false; }
+});
+
+// ---------- export pictures ----------
+let picR = null;
+function picRenderer() {
+  if (picR) return picR;
+  const cv = document.createElement('canvas');
+  picR = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+  picR.outputEncoding = THREE.sRGBEncoding; picR.localClippingEnabled = true; picR.toneMapping = THREE.ACESFilmicToneMapping; picR.shadowMap.enabled = true; picR.shadowMap.type = THREE.PCFSoftShadowMap;
+  picR.userData = { env: new THREE.PMREMGenerator(picR).fromScene(new THREE.RoomEnvironment(), .04).texture };
+  return picR;
+}
+const toPng = cv => new Promise(res => cv.toBlob(b => b.arrayBuffer().then(x => res(new Uint8Array(x))), 'image/png'));
+async function exportPictures(f, a, m, base) {
+  const R = picRenderer(), out = {}, geo = geomFrom(m);
+  const H = f.H + f.spareH, k = f.k;
+  // ---- mold-line sheet: top + two sides, orthographic ----
+  const VW = 900, VH = 1100; R.setPixelRatio(1); R.setSize(VW, VH, false); R.toneMappingExposure = 1.05;
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0xffffff); sc.environment = R.userData.env;
+  sc.add(new THREE.HemisphereLight(0xffffff, 0xbdb6aa, .55)); const dl1 = new THREE.DirectionalLight(0xffffff, .6); dl1.position.set(.6, 1, .9); sc.add(dl1);
+  const g = new THREE.Group(); g.rotation.x = -Math.PI / 2; sc.add(g);
+  g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf2f0eb, roughness: .9 })));
+  const seamMat = new THREE.MeshBasicMaterial({ color: 0x1d7a62 });
+  for (const line of VC.seamLines(f, a)) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line.map(p => new THREE.Vector3(...p))), Math.min(600, line.length * 2), Math.max(.9, H / 260), 8, false), seamMat));
+  let rx = 0; for (let i = 0; i < f.rho.length; i++) rx = Math.max(rx, f.rho[i]); rx += Math.hypot(f.cx[f.NR - 1], f.cy[f.NR - 1]);
+  const span = Math.max(H, rx * 2) * 1.12, asp = VW / VH;
+  const cam = new THREE.OrthographicCamera(-span * asp / 2, span * asp / 2, span / 2, -span / 2, 1, span * 20);
+  const views = [];
+  const shoot = async (pos, up, look) => { cam.position.copy(pos); cam.up.copy(up); cam.lookAt(look); cam.updateProjectionMatrix(); R.render(sc, cam); const c = document.createElement('canvas'); c.width = VW; c.height = VH; c.getContext('2d').drawImage(R.domElement, 0, 0); views.push(c); };
+  const mid = new THREE.Vector3(0, H / 2, 0), D = span * 4;
+  await shoot(new THREE.Vector3(0, D, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, 0));          // top: screen x = x, screen up = core y
+  await shoot(new THREE.Vector3(0, mid.y, D), new THREE.Vector3(0, 1, 0), mid);                              // side A, looking along core +y
+  await shoot(new THREE.Vector3(D, mid.y, 0), new THREE.Vector3(0, 1, 0), mid);                              // side B, turned 90°
+  const sheet = document.createElement('canvas'), SW = VW * 3 + 80, SH = VH + 230; sheet.width = SW; sheet.height = SH;
+  const c2 = sheet.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, SW, SH);
+  c2.fillStyle = '#1f1d1a'; c2.font = '600 40px Figtree, sans-serif'; c2.fillText(P.name + ' · mold parting lines', 40, 64);
+  c2.font = '26px Figtree, sans-serif'; c2.fillStyle = '#6c675f';
+  c2.fillText(`${a.seams.N} side parts + base plate · ${P.seamMode === 'curved' ? 'parting lines follow the form' : 'straight seams'} · ${a.lockPct < .05 ? 'no undercuts' : a.lockPct.toFixed(2) + '% locked'} · fired ${Math.round(P.height)} mm tall, print ${Math.round(H)} mm with spare`, 40, 108);
+  const titles = ['Top', 'Side A', 'Side B (turned 90°)'];
+  views.forEach((v, i) => { const x = 40 + i * VW; c2.drawImage(v, x, 150); c2.strokeStyle = '#e2ddd3'; c2.lineWidth = 2; c2.strokeRect(x + 8, 150, VW - 16, VH); c2.fillStyle = '#1f1d1a'; c2.font = '600 28px Figtree, sans-serif'; c2.fillText(titles[i], x + 26, 192); });
+  // part numbers on the top view, placed outside the form along each part's pull direction
+  const px = mm => 40 + VW / 2 + mm / (span * asp) * VW, py = mm => 150 + VH / 2 - mm / span * VH;
+  a.seams.psi.forEach((ps, kk) => {
+    const r = rx * 1.1 + span * .03, x = px(Math.cos(ps) * r), y = py(Math.sin(ps) * r);
+    c2.beginPath(); c2.arc(x, y, 24, 0, 7); c2.fillStyle = '#1d7a62'; c2.fill(); c2.fillStyle = '#fff'; c2.font = '600 26px Figtree, sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(String(kk + 1), x, y + 1); c2.textAlign = 'left'; c2.textBaseline = 'alphabetic';
+  });
+  c2.fillStyle = '#6c675f'; c2.font = '22px Figtree, sans-serif'; c2.fillText('Green lines = parting lines (clay bed position). Numbers = side parts, pulled outward; a flat base plate sits under the foot. Pour spare on top of the mouth.', 40, SH - 28);
+  out[`${base}-mold-lines.png`] = await toPng(sheet);
+  sc.traverse(o => { if (o.geometry && o.geometry !== geo) o.geometry.dispose(); });
+  // ---- renders: white porcelain and black stoneware, biscuit ----
+  const RW = 1400, RH = 1750; R.setSize(RW, RH, false); R.toneMappingExposure = .9; const fgeo = geomFrom(VC.firedMesh(f)), glz = P.finish === 'glazed';
+  for (const [key, label, bg] of [['porcelain', 'white-porcelain', 0xe9e6e0], ['black', 'black-stoneware', 0xe9e6e0]]) {
+    const s2 = new THREE.Scene(); s2.background = new THREE.Color(bg); s2.environment = R.userData.env;
+    const mat = clayShader(new THREE.MeshPhysicalMaterial({ metalness: 0 })); setClayMaterial(mat, CLAYS[key], glz); mat.side = THREE.DoubleSide; // fired hollow vase, spare cut off
+    const g2 = new THREE.Group(); g2.rotation.x = -Math.PI / 2; s2.add(g2);
+    const mesh = new THREE.Mesh(fgeo, mat); mesh.castShadow = true; g2.add(mesh);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(span * 8, span * 8), new THREE.ShadowMaterial({ opacity: .22 })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0; floor.receiveShadow = true; s2.add(floor);
+    const sun = new THREE.DirectionalLight(0xffffff, .9); sun.position.set(span * .9, span * 1.6, span * 1.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: span * 6 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.radius = 6; s2.add(sun);
+    s2.add(new THREE.HemisphereLight(0xffffff, 0x8a837a, .3));
+    const pc = new THREE.PerspectiveCamera(26, RW / RH, 1, span * 40), dist = span / (2 * Math.tan(13 * Math.PI / 180)) * 1.12, look = new THREE.Vector3(0, f.H * .48, 0);
+    pc.position.set(dist * .66, look.y + dist * .17, dist * .78); pc.lookAt(look);
+    R.render(s2, pc);
+    const c = document.createElement('canvas'); c.width = RW; c.height = RH; const cc = c.getContext('2d'); cc.drawImage(R.domElement, 0, 0);
+    cc.fillStyle = 'rgba(31,29,26,.75)'; cc.font = '30px Figtree, sans-serif'; cc.fillText(`${P.name} · ${CLAYS[key].name}, ${glz ? 'clear glaze' : 'biscuit'} · ${Math.round(P.height)} mm`, 48, RH - 48);
+    out[`${base}-${label}.png`] = await toPng(c);
+    mat.dispose(); floor.geometry.dispose();
+  }
+  geo.dispose(); fgeo.dispose();
+  return out;
+}
+
+// ---------- library ----------
+const LK = 'vasa-library-v1';
+const libGet = () => { try { return JSON.parse(localStorage.getItem(LK) || '[]'); } catch (e) { return []; } };
+const libSet = v => { try { localStorage.setItem(LK, JSON.stringify(v)); } catch (e) { } };
+function renderLib() {
+  const items = libGet(), host = $('#lib'); host.textContent = '';
+  if (!items.length) { host.innerHTML = '<p class="note">No saved designs yet.</p>'; return; }
+  items.forEach((it, i) => {
+    const d = document.createElement('div'), s = document.createElement('span'); s.textContent = it.name + ' · ' + it.params.height + ' mm'; d.append(s);
+    const o = document.createElement('button'); o.textContent = 'Open'; o.onclick = () => { P = { ...P, ...irrDefaults(), variation: undefined, ...it.params }; pushHistory(); syncUI(); change('all'); };
+    const x = document.createElement('button'); x.textContent = 'Remove'; x.onclick = () => { const v = libGet(); v.splice(i, 1); libSet(v); renderLib(); };
+    d.append(o, x); host.append(d);
+  });
+}
+$('#save').addEventListener('click', () => { const v = libGet(); v.unshift({ name: P.name, params: JSON.parse(JSON.stringify(P)) }); libSet(v.slice(0, 40)); renderLib(); });
+$('#importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const j = JSON.parse(await f.text()); const p = j.params || j; if (!Array.isArray(p.profile) || p.profile.length !== VC.KN) throw 0; P = { ...P, ...irrDefaults(), ...p }; pushHistory(); syncUI(); change('all'); }
+  catch (err) { $('#exMsg').innerHTML = '<div class="warn">That file is not a Vasa settings file (Formcast files use a different silhouette and cannot be opened here).</div>'; }
+  e.target.value = '';
+});
+
+// ---------- series / variations ----------
+const SER = { count: 8, strength: 'medium', vary: { silhouette: true, surface: true, twist: true, lean: true, size: false }, num: null, base: null, items: [], kept: new Set(), active: -1 };
+seg('#serCount', v => { SER.count = +v; });
+seg('#serStrength', v => { SER.strength = v; });
+document.querySelectorAll('#serVary .chip').forEach(c => c.addEventListener('click', () => { SER.vary[c.dataset.v] = !SER.vary[c.dataset.v]; syncSeries(); }));
+function syncSeries() {
+  setSeg('#serCount', String(SER.count)); setSeg('#serStrength', SER.strength);
+  document.querySelectorAll('#serVary .chip').forEach(c => c.setAttribute('aria-pressed', !!SER.vary[c.dataset.v]));
+  $('#serBase').textContent = (SER.base || P).name;
+  if (SER.num) $('#serNum').value = SER.num;
+  $('#serActions').hidden = !SER.items.length;
+}
+let thumbR = null, thumbScene, thumbCam, thumbMesh;
+function thumbRenderer() {
+  if (thumbR) return thumbR;
+  const cv = document.createElement('canvas'); cv.width = 320; cv.height = 400;
+  thumbR = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+  thumbR.outputEncoding = THREE.sRGBEncoding; thumbR.toneMapping = THREE.ACESFilmicToneMapping; thumbR.toneMappingExposure = .85; thumbR.setSize(320, 400, false);
+  thumbScene = new THREE.Scene(); thumbScene.background = new THREE.Color(0x22201d);
+  const pm = new THREE.PMREMGenerator(thumbR); thumbScene.environment = pm.fromScene(new THREE.RoomEnvironment(), .04).texture;
+  const key = new THREE.DirectionalLight(0xffffff, .55); key.position.set(1, 1.6, .8); thumbScene.add(key);
+  thumbCam = new THREE.PerspectiveCamera(28, 320 / 400, 1, 20000);
+  return thumbR;
+}
+function renderThumb(params) {
+  thumbRenderer();
+  const f = VC.buildForm(params, 120, 120), m = VC.firedMesh(f);
+  if (thumbMesh) { thumbScene.remove(thumbMesh); thumbMesh.geometry.dispose(); thumbMesh.material.dispose(); }
+  thumbMesh = new THREE.Mesh(geomFrom(m), clayShader(mats.porcelain.clone())); thumbMesh.material.emissiveIntensity = 0; thumbMesh.material.side = THREE.DoubleSide; thumbMesh.rotation.x = -Math.PI / 2; thumbScene.add(thumbMesh);
+  // same scale for the whole series (based on the original), so relative sizes read true
+  const ref = SER.refSize, d = ref / (2 * Math.tan(thumbCam.fov * Math.PI / 360)) * 1.15;
+  const hh = f.H; thumbCam.position.set(d * 1.25 * .8, hh * .5 + d * .3, d * 1.25 * .6); thumbCam.lookAt(0, hh * .5, 0);
+  thumbCam.near = d / 50; thumbCam.far = d * 20; thumbCam.updateProjectionMatrix();
+  thumbR.render(thumbScene, thumbCam);
+  return thumbR.domElement.toDataURL('image/jpeg', .85);
+}
+function makeSeries(num) {
+  if (!SER.base || SER.active < 0) SER.base = JSON.parse(JSON.stringify(P));
+  const base = SER.base, baseName = base.variation ? base.variation.parent + ' ' + base.variation.code : base.name;
+  SER.num = num; SER.kept = new Set(); SER.active = -1;
+  const f0 = VC.buildForm(base, 60, 60); SER.refSize = Math.max(f0.H, f0.Wh * 2.6) * (SER.vary.size ? 1.15 : 1);
+  SER.items = [];
+  for (let i = 1; i <= SER.count; i++) SER.items.push(VC.vary(base, { series: num, index: i, strength: SER.strength, vary: { ...SER.vary }, baseName }));
+  syncSeries(); drawGrid(); $('#serMsg').textContent = '';
+}
+function drawGrid() {
+  const g = $('#serGrid'); g.textContent = '';
+  SER.items.forEach((it, i) => {
+    const card = document.createElement('div'); card.className = 'vcard'; card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-current', i === SER.active);
+    card.setAttribute('aria-label', 'Open variation ' + it.variation.code);
+    const ph = document.createElement('div'); ph.className = 'ph'; ph.textContent = 'Rendering…'; card.append(ph);
+    const cap = document.createElement('div'); cap.className = 'cap';
+    const t = document.createElement('span'); t.textContent = it.variation.code + ' · ' + it.height + ' mm';
+    const st = document.createElement('button'); st.className = 'star'; st.textContent = '★'; st.setAttribute('aria-label', 'Star ' + it.variation.code); st.setAttribute('aria-pressed', SER.kept.has(i));
+    st.addEventListener('click', e => { e.stopPropagation(); SER.kept.has(i) ? SER.kept.delete(i) : SER.kept.add(i); st.setAttribute('aria-pressed', SER.kept.has(i)); });
+    cap.append(t, st); card.append(cap);
+    const open = () => { SER.active = i; P = { ...JSON.parse(JSON.stringify(it)), exportRes: P.exportRes }; pushHistory(); syncUI(); change('all'); document.querySelectorAll('.vcard').forEach((c, k) => c.setAttribute('aria-current', k === i)); };
+    card.addEventListener('click', open); card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    g.append(card);
+  });
+  // render thumbnails one per frame so the page stays responsive
+  let k = 0; const step = () => { if (k >= SER.items.length) return; const card = g.children[k]; if (!card) return; try { const img = new Image(); img.alt = SER.items[k].name; img.src = renderThumb(SER.items[k]); card.replaceChild(img, card.firstChild); } catch (e) { card.firstChild.textContent = 'Preview unavailable'; } k++; requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+$('#serGo').addEventListener('click', () => { SER.base = null; SER.active = -1; makeSeries(1 + Math.floor(Math.random() * 9999)); });
+$('#serRedo').addEventListener('click', () => { const n = Math.round(+$('#serNum').value); if (n >= 1) makeSeries(n); });
+$('#serBack').addEventListener('click', () => { if (!SER.base) return; SER.active = -1; P = { ...JSON.parse(JSON.stringify(SER.base)), exportRes: P.exportRes }; pushHistory(); syncUI(); change('all'); document.querySelectorAll('.vcard').forEach(c => c.setAttribute('aria-current', false)); });
+const chosen = () => { const ids = SER.kept.size ? [...SER.kept].sort((a, b) => a - b) : SER.items.map((_, i) => i); return ids.map(i => SER.items[i]); };
+$('#serSave').addEventListener('click', () => { const list = chosen(), v = libGet(); list.slice().reverse().forEach(it => v.unshift({ name: it.name, params: JSON.parse(JSON.stringify(it)) })); libSet(v.slice(0, 120)); renderLib(); $('#serMsg').innerHTML = `<div class="ok">Saved ${list.length} forms to the library (Export tab).</div>`; });
+$('#serExport').addEventListener('click', async () => {
+  const btn = $('#serExport'), msg = $('#serMsg'), list = chosen(); btn.disabled = true; msg.innerHTML = '<p class="note">Preparing…</p>';
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const files = {}, slug = s => s.replace(/[^\w\- ]+/g, ' ').trim().replace(/\s+/g, '-').toLowerCase();
+    const baseName = SER.items[0].variation.parent, folder = slug(baseName) + '-s' + SER.num;
+    files[folder + '/series.json'] = fflate.strToU8(JSON.stringify({ vasa: 1, series: SER.num, strength: SER.strength, vary: SER.vary, original: SER.base, forms: list.map(it => ({ code: it.variation.code, params: it })) }, null, 2));
+    for (let n = 0; n < list.length; n++) {
+      const it = list[n], name = slug(it.variation.code);
+      files[`${folder}/${name}-settings.json`] = fflate.strToU8(JSON.stringify({ vasa: 1, params: it }, null, 2));
+      if ($('#serStl').checked) { msg.innerHTML = `<p class="note">Building ${n + 1} of ${list.length}…</p>`; await new Promise(r => setTimeout(r, 15)); const f = VC.buildForm(it, 360, 380); if (it.seamMarks !== false) VC.analyze(f); files[`${folder}/${name}-positive.stl`] = VC.stl(VC.formMesh(f), it.name); }
+    }
+    const zip = fflate.zipSync(files, { level: 6 });
+    if (!dl) { msg.innerHTML = '<div class="warn">Downloads are not available in this view. Open the page in claude.ai or the Claude app to save the file.</div>'; return; }
+    await dl.save({ filename: folder + '.zip', data: new Blob([zip], { type: 'application/zip' }) });
+    msg.innerHTML = `<div class="ok">Saved ${folder}.zip with ${list.length} forms (${(zip.length / 1e6).toFixed(1)} MB).</div>`;
+  } catch (e) { msg.innerHTML = `<div class="warn">${e && e.code === 'declined' ? 'Download cancelled.' : 'Export failed: ' + ((e && e.message) || e)}</div>`; }
+  finally { btn.disabled = false; }
+});
+document.querySelector('.tabs button[data-tab=series]').addEventListener('click', () => { syncSeries(); if (!SER.items.length) makeSeries(1 + Math.floor(Math.random() * 9999)); });
+
+// ---------- clay surface shader: speckle (iron or grog), mottling, slight tonal depth in hollows ----------
+const CU = { uSpeck: { value: 0 }, uSpeckColor: { value: new THREE.Color(0) }, uMottle: { value: 0 }, uDepth: { value: new THREE.Vector3(1, 1, 1) } };
+function clayShader(mat) {
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, CU);
+    sh.vertexShader = 'varying vec3 vObj;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vObj = position;');
+    sh.fragmentShader = `varying vec3 vObj; uniform float uSpeck; uniform vec3 uSpeckColor; uniform float uMottle; uniform vec3 uDepth;
+float h3(vec3 p){ p = fract(p*0.3183099 + .1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x), mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x), f.y),
+             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x), mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x), f.y), f.z); }
+` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  { vec3 q = vObj;
+    float m = vn(q*0.025)*0.6 + vn(q*0.08)*0.4;                        // broad mottling, tens of mm
+    diffuseColor.rgb *= 1.0 + (m - 0.5) * 2.0 * uMottle;
+    float sp = 0.0;                                                       // speckles: one random dot per cell, two sizes
+    for (int k = 0; k < 2; k++) {
+      float f = k == 0 ? 0.55 : 1.6, rad = k == 0 ? 0.16 : 0.22;
+      vec3 c = floor(q*f), u = fract(q*f);
+      float pick = h3(c + 3.7*float(k));
+      vec3 ctr = vec3(h3(c+11.3), h3(c+27.1), h3(c+41.9))*(1.0-2.0*rad) + rad;
+      float r = rad * (0.45 + 0.55*h3(c+57.3));
+      float d = length(u - ctr);
+      float aa = fwidth(d)*1.2;
+      sp = max(sp, step(pick, uSpeck * (k == 0 ? 0.6 : 1.0)) * (1.0 - smoothstep(r - aa, r + aa, d)));
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, uSpeckColor, sp * 0.9); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = clamp(roughnessFactor + (vn(vObj*0.12) - 0.5) * 0.12, 0.04, 1.0);`);
+  };
+  mat.customProgramCacheKey = () => 'clay-v1';
+  mat.needsUpdate = true;
+  return mat;
+}
+
+// ---------- clay bodies ----------
+const CLAYS = {
+  jade: { name: 'Jade porcelain', shrink: 18, color: '#d3e2d3', bisque: .8, rough: .22, coat: .85, glow: 1, speck: 0, mottle: .025, sheen: .15, depth: [.78, .9, .84], note: 'Translucent when thin. Vitrifies at full firing; a liner glaze makes it reliably watertight. Cast walls of 3 to 5 mm suit vases.' },
+  porcelain: { name: 'White porcelain', shrink: 14, color: '#f3f1ec', bisque: .76, rough: .26, coat: .75, glow: .9, speck: 0, mottle: .015, sheen: .12, depth: [.9, .9, .92], note: 'Translucent when thin. Vitrifies at full firing; a liner glaze makes it reliably watertight.' },
+  whiteStone: { name: 'White stoneware', shrink: 12, color: '#e2dbcc', bisque: .84, rough: .7, coat: 0, glow: .2, speck: .12, speckColor: '#7c7064', mottle: .05, sheen: .2, depth: [.92, .9, .86], note: 'Opaque. Vitrified stoneware is close to watertight; glaze the inside to be sure.' },
+  stoneware: { name: 'Buff stoneware', shrink: 12, color: '#c8b08c', bisque: .88, rough: .78, coat: 0, glow: .08, speck: .35, speckColor: '#3f2616', mottle: .09, sheen: .25, depth: [.9, .86, .8], note: 'Opaque. Glaze the inside to hold water.' },
+  black: { name: 'Black stoneware', shrink: 13, color: '#242220', bisque: .82, rough: .72, coat: 0, glow: 0, speck: .1, speckColor: '#5e574f', mottle: .07, sheen: .45, depth: [.85, .85, .85], note: 'Fully opaque. Casting walls of 4 to 6 mm are common for stoneware. Glaze the inside to hold water.' },
+  terracotta: { name: 'Terracotta', shrink: 7, color: '#a4553a', bisque: .92, rough: .88, coat: 0, glow: 0, speck: .1, speckColor: '#d9b48f', mottle: .12, sheen: .3, depth: [.88, .82, .8], note: 'Porous: it will seep unless the inside is glazed. Low shrinkage.' },
+  custom: { name: 'Custom clay', shrink: null, color: '#d8d2c4', bisque: .85, rough: .5, coat: .2, glow: .5, speck: .04, speckColor: '#6f665c', mottle: .05, sheen: .2, depth: [.9, .9, .9], note: 'Set your own shrinkage, colour and translucency.' },
+};
+function clayOf() { const c = CLAYS[P.clay || 'jade'] || CLAYS.jade; return P.clay === 'custom' ? { ...c, color: P.clayColor || c.color, glow: P.clayGlow ?? .5 } : c; }
+$('#clays').innerHTML = Object.entries(CLAYS).map(([k, c]) => `<button class="chip" data-v="${k}">${c.name}${c.shrink ? ' · ' + c.shrink + '%' : ''}</button>`).join('');
+document.querySelectorAll('#clays .chip').forEach(b => b.addEventListener('click', () => { const k = b.dataset.v; P.clay = k; if (view !== 'porcelain') setView('porcelain'); if (CLAYS[k].shrink) P.shrink = CLAYS[k].shrink; pushHistory(); syncUI(); change('shrink'); applyLook(); }));
+$('#clayColor').addEventListener('input', e => { P.clayColor = e.target.value; applyLook(); });
+$('#s-clayGlow').addEventListener('input', e => { P.clayGlow = +e.target.value; $('#o-clayGlow').textContent = Math.round(P.clayGlow * 100) + '%'; applyLook(); });
+seg('#finishType', v => { P.finish = v; applyLook(); });
+function syncClay() {
+  setSeg('#finishType', P.finish === 'glazed' ? 'glazed' : 'biscuit');
+  const k = P.clay || 'jade', c = clayOf();
+  document.querySelectorAll('#clays .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k));
+  $('#clayCustom').hidden = k !== 'custom'; $('#clayColor').value = c.color; $('#s-clayGlow').value = c.glow; $('#o-clayGlow').textContent = Math.round(c.glow * 100) + '%';
+  const def = CLAYS[k].shrink, edited = def && Math.abs(def - P.shrink) > .01;
+  $('#clayMsg').innerHTML = `<p class="note">${c.note}${edited ? ` Shrinkage set to ${P.shrink}% (typical ${def}%).` : ''}</p>`;
+  $('#shrinkNote').textContent = c.name.toLowerCase() + ', ' + P.shrink + '% shrink';
+}
+
+// ---------- boot ----------
+syncUI(); renderLib(); updUndo();
+try { init3D(); change('all'); }
+catch (e) { $('#loading').textContent = 'The 3D viewer could not start (' + e.message + ').'; }
+}
+</script>
