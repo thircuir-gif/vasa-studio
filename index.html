@@ -216,6 +216,9 @@ tr.pick td{color:var(--jade);font-weight:700}
       </section>
 
       <section class="pane" id="pane-export" hidden>
+        <h3 id="pc-h">Print weight &amp; cost <small>hollow print</small></h3>
+        <div id="sl-print"></div>
+        <div id="costMsg"></div>
         <h3>Export for printing</h3>
         <div class="seg" id="res"><button data-v="std">Standard</button><button data-v="fine">Fine</button><button data-v="ultra">Ultra</button></div>
         <p class="note" id="resNote"></p>
@@ -1257,6 +1260,74 @@ function updateMoldPanel() {
   $('#adaptMsg').innerHTML = P.adapt ? (an.before > .05 ? `<div class="ok">Locked area ${an.before.toFixed(2)}% → ${an.lockPct.toFixed(2)}%. Up to ${an.added.toFixed(1)} mm of clay added.</div>` : `<p class="note">Nothing to fill: this form already releases.</p>`) : (an.lockPct > .05 ? `<div class="warn">${an.lockPct.toFixed(2)}% of the surface would lock with ${an.seams.N} parts. Add side parts, switch seams to “Follow the form”, or fill undercuts.</div>` : '');
   applyLook();
 }
+
+// ---------- print weight & cost (shared module, see /mnt/project-files/costcalc) ----------
+// Cost of the 3D-printed positive pieces, at print size (scaled up for shrinkage).
+// Hollow print: each piece is counted as min(solid volume, surface area x shell), so thin pieces count solid.
+const PCOST = (() => {
+  const KEY = 'print-cost-v1', S = { price: 0.12, density: 1.15, shell: 2 };
+  try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in S) if (typeof o[k] === 'number' && isFinite(o[k])) S[k] = o[k]; } catch (e) { }
+  const TX = {
+    en: { h: 'Print weight &amp; cost', hs: 'hollow print', price: 'Price', perG: ' / g', dens: 'Material density', shell: 'Hollow shell', solid: 'solid', print: 'Print', forAll: n => `for all ${n} pieces`, forOne: 'for the piece', hollow: s => `printed hollow with a ${s} mm shell`, solidP: 'printed solid', sep: [' ', ', ', '.'], note: 'Printed positives at print size (scaled up for shrinkage), including the pour spares. Thin pieces are counted solid where they are thinner than two shells. Price, density and shell are kept in this browser.' },
+    zh: { h: '打印重量与费用', hs: '空心打印', price: '单价', perG: ' / 克', dens: '材料密度', shell: '空心壁厚', solid: '实心', print: '打印', forAll: n => `共 ${n} 件`, forOne: '单件', hollow: s => `空心打印，壁厚 ${s} mm`, solidP: '实心打印', sep: ['，', '，', '。'], note: '按打印尺寸（已放大收缩量）计算打印原型，含浇口。比两层壁更薄的部位按实心计。单价、密度和壁厚保存在本浏览器中。' },
+  };
+  let src = () => [], lang = () => 'en', timer = 0;
+  const tx = k => (TX[lang()] || TX.en)[k];
+  function meas(m) {
+    let p, I;
+    if (m.attributes) { p = m.attributes.position.array; I = m.index ? m.index.array : null; } else { p = m.positions; I = m.indices || null; }
+    const n = I ? I.length : p.length / 3; let v = 0, A = 0;
+    for (let t = 0; t < n; t += 3) {
+      const a = (I ? I[t] : t) * 3, b = (I ? I[t + 1] : t + 1) * 3, c = (I ? I[t + 2] : t + 2) * 3;
+      v += (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])) / 6;
+      const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], wx = p[c] - p[a], wy = p[c + 1] - p[a + 1], wz = p[c + 2] - p[a + 2];
+      A += Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2;
+    }
+    return [Math.abs(v), A];
+  }
+  const fmtW = g => g >= 1000 ? (g / 1000).toFixed(2) + ' kg' : Math.round(g) + ' g';
+  function sliders() {
+    const host = document.getElementById('sl-print'), h = document.getElementById('pc-h'); if (!host) return;
+    if (h) h.innerHTML = `${tx('h')} <small>${tx('hs')}</small>`;
+    const L = [['price', tx('price'), .01, 1, .01, v => '¥' + v.toFixed(2) + tx('perG')], ['density', tx('dens'), .9, 1.6, .01, v => v.toFixed(2) + ' g/cm³'], ['shell', tx('shell'), 0, 5, .5, v => v ? v + ' mm' : tx('solid')]];
+    host.innerHTML = L.map(([k, lab, mn, mx, st]) => `<div class="row"><label for="pc-${k}">${lab}</label><input type="range" id="pc-${k}" min="${mn}" max="${mx}" step="${st}"><output id="pco-${k}"></output></div>`).join('');
+    L.forEach(([k, , , , , f]) => {
+      const el = document.getElementById('pc-' + k), o = document.getElementById('pco-' + k);
+      el.value = S[k]; o.textContent = f(S[k]);
+      el.addEventListener('input', () => { S[k] = +el.value; o.textContent = f(S[k]); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } update(); });
+    });
+  }
+  // src() returns a list of sets: [{ title?, parts: [{ name, mesh, k? }] }]; the first set is the one shown under the size readout.
+  // mesh: THREE.BufferGeometry or { positions, indices }; k: linear factor from mesh units to print mm (default 1).
+  function run() {
+    let sets; try { sets = (src() || []).map(s => ({ ...s, parts: (s.parts || []).filter(p => p && p.mesh) })).filter(s => s.parts.length); } catch (e) { console.warn('cost', e); return; }
+    const d = document.getElementById('dims');
+    if (d && !document.getElementById('costLine')) d.insertAdjacentHTML('beforeend', '<br><span id="costLine"></span>');
+    if (!sets.length) { const el = document.getElementById('costLine'); if (el) el.textContent = ''; const m = document.getElementById('costMsg'); if (m) m.innerHTML = ''; return; }
+    const sh = S.shell, pr = S.price, den = S.density;
+    const R = sets.map(s => {
+      const g = s.parts.map(p => { const [v0, a0] = meas(p.mesh), k = p.k || 1, v = v0 * k ** 3, a = a0 * k * k; return [p.name, (sh > 0 ? Math.min(v, a * sh) : v) / 1000 * den]; });
+      const tot = g.reduce((t, x) => t + x[1], 0);
+      return { title: s.title, g, tot, line: `${tx('print')} ≈ ${fmtW(tot)} · ¥${Math.round(tot * pr)}` };
+    });
+    const el = document.getElementById('costLine'); if (el) el.textContent = R[0].line;
+    const m = document.getElementById('costMsg'); if (!m) return;
+    m.innerHTML = R.map(r => (r.title ? `<div class="grp" style="margin-top:8px;font-weight:600">${r.title}</div>` : '') +
+      `<div class="ok">${r.line}${tx('sep')[0]}${r.g.length > 1 ? tx('forAll')(r.g.length) : tx('forOne')}${tx('sep')[1]}${sh > 0 ? tx('hollow')(sh) : tx('solidP')}${tx('sep')[2]}</div>` +
+      (r.g.length > 1 ? '<div class="kv">' + r.g.map(([n, w]) => `<span>${n}</span><span>${Math.round(w)} g · ¥${Math.round(w * pr)}</span>`).join('') + '</div>' : '')).join('') +
+      `<p class="note">${tx('note')}</p>`;
+  }
+  function update() { clearTimeout(timer); timer = setTimeout(run, 30); }
+  function mount(source, opts = {}) {
+    src = source; if (opts.lang) lang = opts.lang;
+    sliders();
+    const d = document.getElementById('dims');
+    if (d && window.MutationObserver) new MutationObserver(() => { if (!document.getElementById('costLine')) update(); }).observe(d, { childList: true });
+    update();
+  }
+  return { mount, update, relabel: () => { sliders(); update(); }, settings: S };
+})();
+PCOST.mount(() => [{ parts: [{ name: 'vase', mesh: form && VC.formMesh(form) }] }]);
 
 // ---------- export ----------
 let dl = null;
