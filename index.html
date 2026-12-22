@@ -91,7 +91,7 @@ tr.pick td{color:var(--jade);font-weight:700}
 .vcard .ph{display:grid;place-items:center;aspect-ratio:4/5;color:#a19b91;font-size:12px}
 [hidden]{display:none!important}
 .fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
-.fcard{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);padding:0;cursor:pointer;text-align:left}
+.fcard{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);padding:0;cursor:pointer;text-align:left;display:flex;flex-direction:column;justify-content:flex-start}
 .fcard:hover{border-color:var(--jade)}
 .fcard[aria-pressed=true]{border-color:var(--jade);box-shadow:0 0 0 2px var(--jade)}
 .fcard:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
@@ -138,9 +138,14 @@ tr.pick td{color:var(--jade);font-weight:700}
           <button class="btn" id="undo" disabled>Undo</button>
           <button class="btn" id="redo" disabled>Redo</button>
         </div>
+        <div class="grp" id="wildL">How uneven new ideas are</div><div class="seg" id="wild" role="group" aria-labelledby="wildL"><button data-v="0" aria-pressed="false">Even</button><button data-v="0.35" aria-pressed="false">Loose</button><button data-v="0.6" aria-pressed="true">Uneven</button><button data-v="1" aria-pressed="false">Wild</button></div>
         <div id="ideasBox" hidden><div class="fgrid" id="ideas"></div></div>
         <div class="chips" id="fams" style="margin-top:12px"></div>
         <div class="fgrid" id="forms"></div>
+        <h3>Chance <small>no two sides alike</small></h3>
+        <div class="btns"><button class="btn primary" id="shake">Throw it off balance</button><button class="btn" id="settle" hidden>Make it even again</button></div>
+        <div id="sl-chance" style="margin-top:8px"></div>
+        <p class="note">Works on any vase, the classics too, and leaves your skin and touches in place. The body leans back over its foot by itself so that it keeps standing.</p>
         <h3>Fired size <small id="shrinkNote"></small></h3>
         <div id="sl-size"></div>
         <h3>Silhouette <small>foot at the bottom, mouth at the top</small></h3>
@@ -505,11 +510,13 @@ const RICH_DEFAULTS = {
   k1: 'none', k1gap: 12, k1mm: 2, k1edge: 0.5, k1stretch: 1, k1var: 0.4, k1lo: 0, k1hi: 1, k1fade: 0.05, k1patch: 0, k1arc: 360, k1dir: 0,
   k2: 'none', k2gap: 5, k2mm: 0.8, k2edge: 0.5, k2stretch: 1, k2var: 0.4, k2lo: 0, k2hi: 1, k2fade: 0.05, k2patch: 0, k2arc: 360, k2dir: 0,
   grain: 0, grainGap: 2, ease: true, touches: [],
+  odd: 0, wander: 0, swells: 0, swellMm: 14, uneven: 0, loose: 0, luck: 1, // chance: one-sided body, wandering axis, swellings, unequal lobes, loose tiers
 };
 const RICH_KEYS = Object.keys(RICH_DEFAULTS);
 Object.assign(DEFAULTS, RICH_DEFAULTS);
 const skinOn = (p, q) => p[q] && p[q] !== 'none' && Math.abs(p[q + 'mm']) > 0;
-const isRich = p => !!((p.crisp > 0) || ['secFoot', 'secBody', 'secMouth'].some(k => p[k] && p[k] !== 'round') || p.tiers >= 2 || p.sway || (p.rimShape && p.rimShape !== 'level') || p.rimSlant || skinOn(p, 'k1') || skinOn(p, 'k2') || p.grain > 0 || touchesOf(p).length);
+const chanceOn = p => p.odd > 0 || p.wander > 0 || (p.swells >= 1 && p.swellMm !== 0) || p.uneven > 0;
+const isRich = p => !!((p.crisp > 0) || ['secFoot', 'secBody', 'secMouth'].some(k => p[k] && p[k] !== 'round') || p.tiers >= 2 || p.sway || chanceOn(p) || (p.rimShape && p.rimShape !== 'level') || p.rimSlant || skinOn(p, 'k1') || skinOn(p, 'k2') || p.grain > 0 || touchesOf(p).length);
 
 // ---------- small tools ----------
 function rng2(s) { s = Math.imul(s | 0, 2654435761) | 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -570,12 +577,29 @@ const RIMS = {
 };
 const rimLevel = p => (!p.rimShape || p.rimShape === 'level') && !p.rimSlant;
 
+// ---------- chance: everything here is large and slow, drawn from one number, and leaves the skins alone ----------
+function chanceOf(p, W) {
+  const r = rng2((p.luck || 1) * 7919 + 13), ph = Array.from({ length: 24 }, () => r() * TAU), am = Array.from({ length: 24 }, () => 0.55 + 0.45 * r()), L = p.luck || 1, H = p.height, odd = p.odd || 0, un = p.uneven || 0, lo = p.loose || 0;
+  const side = (th, t) => { // the shoulder sits higher on one side than the other, and the wall leans out and in by turns
+    const sh = 0.27 * odd * am[0] * (Math.cos(th - ph[0]) + 0.45 * Math.cos(2 * th - ph[1])) * Math.pow(4 * t * (1 - t), 0.8), bx = 0.62 * Math.min(t, 1 - t) + 1e-6, g = (0.25 + 0.75 * sstep(0, 0.22, t)) * (1 - 0.4 * sstep(0.8, 1, t));
+    let v = 0; for (let m = 1; m <= 3; m++) v += am[m] / Math.pow(m, 0.8) * Math.cos(m * th - ph[m + 2] - (ph[m + 6] - Math.PI) * 0.55 * t) * (0.62 + 0.38 * Math.cos(TAU * t * (0.55 + 0.35 * am[m + 4]) + ph[m + 10]));
+    return [bx * Math.tanh(sh / bx), 0.36 * odd * g * v];
+  };
+  const nz = (t, o) => { let v = 0; for (let m = 0; m < 3; m++) v += am[18 + m + (o ? 3 : 0)] * [0.75, 0.55, 0.16][m] * Math.sin(TAU * t * [0.42, 0.85, 1.6][m] * (0.8 + 0.4 * am[m + (o ? 8 : 4)]) + ph[m + (o ? 21 : 6)] * (o ? 1 : 1.7)); return v; }, z0 = [nz(0, 0), nz(0, 4)], path = t => { const g = p.wander * W * sstep(0, 0.35, t); return [(nz(t, 0) - z0[0]) * g, (nz(t, 4) - z0[1]) * g]; };
+  const warp = a => un * (0.62 * (0.7 + 0.3 * am[14]) * Math.sin(a - ph[14]) + 0.13 * am[15] * Math.sin(2 * a - ph[15])), deep = (a, t) => 1 + un * 0.75 * (0.7 * Math.cos(a - ph[17] - 1.2 * t) + 0.3 * Math.cos(2 * a - ph[18] + t));
+  const N = Math.round(p.swells || 0), SW = []; if (N >= 1 && p.swellMm) { const a0 = r() * TAU, t0 = r(); for (let i = 0; i < N; i++) SW.push([a0 + i * 2.39996 + (r() - 0.5) * 1.1, 0.14 + 0.68 * ((t0 + i * 0.618 + (r() - 0.5) * 0.12) % 1), W * (0.62 + 0.6 * r()) * (N > 5 ? 0.75 : 1), p.swellMm * (i % 4 === 2 ? -0.6 : 0.6 + 0.55 * r()), 0.55 + 0.6 * r()]); }
+  const swell = (R, th, t, R0) => { if (!SW.length) return R; let d = 0; for (const [a, h, q, mm, st] of SW) { const u = Math.hypot((mod(th - a + Math.PI, TAU) - Math.PI) * R0, (t - h) * H * st) / (q * 1.35); if (u < 1) d += mm * kern(u); } const g = sstep(0, 0.12, t) * (1 - 0.75 * sstep(0.85, 1, t)); return Math.max(R * 0.4, R + d * g); };
+  const q = rng2(L * 104729 + 5), loosen = T => T.map((e, i) => { const a = q() * TAU, b = q(), c = q(), d = q(); return i ? { turn: e.turn + (b - 0.5) * 1.5 * lo, ln: e.ln + (i === T.length - 1 ? 0.4 : 1) * (c - 0.5) * 0.42 * lo, x: e.x + Math.cos(a) * d * 0.2 * W * lo, y: e.y + Math.sin(a) * d * 0.2 * W * lo } : e; });
+  const bounds = n => { const h = Array.from({ length: n }, () => 1 + (q() - 0.5) * 1.25 * lo), s = h.reduce((a, b) => a + b, 0); let c = 0; return [0, ...h.map(v => (c += v / s))]; }, which = (B, x) => { let i = 0; while (i < B.length - 2 && x >= B[i + 1]) i++; return i + Math.min(0.99999, (x - B[i]) / (B[i + 1] - B[i])); };
+  return { any: chanceOn(p), side, path, warp, deep, swell, loosen, bounds, which };
+}
+
 // ---------- the bare vessel as one function of angle and height, the same at every mesh size ----------
 let MAC = [null, null];
-const bodyKey = p => JSON.stringify([p.seed, p.height, p.width, p.depthRatio, p.profile, p.foot, p.footClean, p.rimClean, p.lip, p.lobes, p.lobeDepth, p.lobeSharp, p.twist, p.irregular, p.detail, p.bumps, p.bumpSize, p.bumpHeight, p.strata, p.strataDepth, p.lean, p.leanDir, p.sides, p.facet, p.push, p.pushDir, p.pushHeight, p.smoothness, p.mouthMin, p.wall, p.face, p.faceDir, p.faceSoft, p.faceB, p.faceBAmt, p.bandBase, p.bandMid, p.bandTop, p.bandLow, p.bandHigh, p.bandSoft, p.asym, p.asymSeed, p.asymShape, p.crisp, p.secFoot, p.secBody, p.secMouth, p.secSoft, p.secLow, p.secHigh, p.secAmt, p.tiers, p.tierTurn, p.tierStep, p.tierShift, p.tierBulge, p.tierEdge, p.tierLow, p.tierHigh, p.sway, p.swayN, p.swayDir, p.coil, p.rimShape, p.rimN, p.rimMm, p.rimFlare, p.rimSlant, p.rimDir]);
+const bodyKey = p => JSON.stringify([p.seed, p.height, p.width, p.depthRatio, p.profile, p.foot, p.footClean, p.rimClean, p.lip, p.lobes, p.lobeDepth, p.lobeSharp, p.twist, p.irregular, p.detail, p.bumps, p.bumpSize, p.bumpHeight, p.strata, p.strataDepth, p.lean, p.leanDir, p.sides, p.facet, p.push, p.pushDir, p.pushHeight, p.smoothness, p.mouthMin, p.wall, p.face, p.faceDir, p.faceSoft, p.faceB, p.faceBAmt, p.bandBase, p.bandMid, p.bandTop, p.bandLow, p.bandHigh, p.bandSoft, p.asym, p.asymSeed, p.asymShape, p.crisp, p.secFoot, p.secBody, p.secMouth, p.secSoft, p.secLow, p.secHigh, p.secAmt, p.tiers, p.tierTurn, p.tierStep, p.tierShift, p.tierBulge, p.tierEdge, p.tierLow, p.tierHigh, p.sway, p.swayN, p.swayDir, p.coil, p.odd, p.wander, p.swells, p.swellMm, p.uneven, p.loose, p.luck, p.rimShape, p.rimN, p.rimMm, p.rimFlare, p.rimSlant, p.rimDir]);
 function macroOf(p) {
   const key = bodyKey(p); if (MAC[0] === key) return MAC[1];
-  const H = p.height, W = p.width / 2, prof = makeProfile(p), lip = Math.max(0, p.lip || 0), lw = Math.max(0.012, lip * 1.8 / H), rad = t => prof(t) * W + (lip > 0 ? lip * Math.exp(-(((t - (1 - lw)) / lw) ** 2)) : 0);
+  const H = p.height, W = p.width / 2, prof = makeProfile(p), CH = chanceOf(p, W), lip = Math.max(0, p.lip || 0), lw = Math.max(0.012, lip * 1.8 / H), rad = t => prof(t) * W + (lip > 0 ? lip * Math.exp(-(((t - (1 - lw)) / lw) ** 2)) : 0);
   const plain = !p.lobes && !p.irregular && !p.bumps && !(p.strata && p.strataDepth) && !(p.sides >= 3 && p.facet) && !p.push && !irregularOn(p), field = plain ? null : buildField(p);
   const T = [p.secFoot, p.secBody, p.secMouth].map(n => n && n !== 'round' ? sectionTable(n, p.secSoft, p.seed) : null), hasSec = T.some(Boolean), tw = p.twist * Math.PI / 180, amt = p.secAmt == null ? 1 : p.secAmt;
   // where a neck is too narrow for a deep section, the section calms down toward a circle instead of the neck swelling
@@ -583,14 +607,17 @@ function macroOf(p) {
   if (hasSec) { const lows = T.map(q => q ? q.reduce((m, v) => Math.min(m, v), 0) * amt : 0), nd = p.mouthMin / 2 + p.wall + 0.5; for (let i = 0; i <= KS; i++) { const t = i / KS, wF = 1 - sstep(0.02, Math.max(0.06, p.secLow), t), wM = sstep(Math.min(0.94, p.secHigh), 0.99, t), lw2 = wF * lows[0] + Math.max(0, 1 - wF - wM) * lows[1] + wM * lows[2], room = Math.log(rad(t) * Math.min(1, p.depthRatio) / nd); if (lw2 < -1e-4 && room < -lw2) kSec[i] = Math.max(0, room) / -lw2; } const o = kSec.slice(); for (let i = 0; i <= KS; i++) for (let e = -5; e <= 5; e++) kSec[i] = Math.min(kSec[i], o[clamp(i + e, 0, KS)]); blur2(kSec, 1, KS + 1, 0, 2.5, false); }
   const secLn = (a, t) => { if (!hasSec) return 0; const fk = clamp(t, 0, 1) * KS, ik = Math.min(KS - 1, Math.floor(fk)), amt2 = amt * (kSec[ik] + (kSec[ik + 1] - kSec[ik]) * (fk - ik)), wF = 1 - sstep(0.02, Math.max(0.06, p.secLow), t), wM = sstep(Math.min(0.94, p.secHigh), 0.99, t), wB = Math.max(0, 1 - wF - wM); return amt2 * ((T[0] && wF ? wF * readT(T[0], a) : 0) + (T[1] && wB ? wB * readT(T[1], a) : 0) + (T[2] && wM ? wM * readT(T[2], a) : 0)); };
   // stacked tiers: each has its own turn, size and place, joined by a step
-  const n = p.tiers >= 2 ? Math.round(p.tiers) : 0, r = rng2(p.seed * 17 + 11), TR = Array.from({ length: n }, (_, i) => { const a = r() * TAU, q = 0.35 + 0.65 * r(); return { turn: i * p.tierTurn * Math.PI / 180, ln: i === n - 1 ? 0 : Math.log(Math.max(0.3, 1 + (i % 2 ? -1 : 1) * p.tierStep / W * (0.7 + 0.3 * r()))), x: i ? Math.cos(a) * q * p.tierShift : 0, y: i ? Math.sin(a) * q * p.tierShift : 0 }; });
-  const tierAt = t => { const lo = p.tierLow, hi = Math.max(lo + 0.1, p.tierHigh), q = (t - lo) / (hi - lo) * n, e = clamp(p.tierEdge / 2 / (H * (hi - lo) / n), 0.01, 0.5); let i = clamp(Math.floor(q), 0, n - 1), w = 0; const f = q - i; if (f > 1 - e && i < n - 1) w = sstep(1 - e, 1 + e, f); else if (f < e && i > 0) { i--; w = sstep(1 - e, 1 + e, f + 1); } const u = clamp(q - Math.floor(q), 0, 1), b = q <= 0 || q >= n ? 0 : 1 - Math.pow(Math.abs(2 * u - 1), 2.6); return [i, w, b]; };
+  const n = p.tiers >= 2 ? Math.round(p.tiers) : 0, r = rng2(p.seed * 17 + 11), TR0 = Array.from({ length: n }, (_, i) => { const a = r() * TAU, q = 0.35 + 0.65 * r(); return { turn: i * p.tierTurn * Math.PI / 180, ln: i === n - 1 ? 0 : Math.log(Math.max(0.3, 1 + (i % 2 ? -1 : 1) * p.tierStep / W * (0.7 + 0.3 * r()))), x: i ? Math.cos(a) * q * p.tierShift : 0, y: i ? Math.sin(a) * q * p.tierShift : 0 }; }), TR = p.loose > 0 ? CH.loosen(TR0) : TR0, TB = p.loose > 0 && n ? CH.bounds(n) : null;
+  const tierAt = t => { const lo = p.tierLow, hi = Math.max(lo + 0.1, p.tierHigh), q0 = (t - lo) / (hi - lo), q = TB && q0 > 0 && q0 < 1 ? CH.which(TB, q0) : q0 * n, e = clamp(p.tierEdge / 2 / (H * (hi - lo) / n), 0.01, 0.5); let i = clamp(Math.floor(q), 0, n - 1), w = 0; const f = q - i; if (f > 1 - e && i < n - 1) w = sstep(1 - e, 1 + e, f); else if (f < e && i > 0) { i--; w = sstep(1 - e, 1 + e, f + 1); } const u = clamp(q - Math.floor(q), 0, 1), b = q <= 0 || q >= n ? 0 : 1 - Math.pow(Math.abs(2 * u - 1), 2.6); return [i, w, b]; };
   const lean = p.lean * H * 0.25, ld = p.leanDir * Math.PI / 180, sd = p.swayDir * Math.PI / 180, sw = p.sway * W;
-  const ctr = t => { let x = lean * t * t * Math.cos(ld), y = lean * t * t * Math.sin(ld); if (sw) { const a = Math.PI * p.swayN * t * 2, g = sstep(0, 0.3, t), u = Math.sin(a) * g, v = p.coil * (1 - Math.cos(a)) * 0.5 * g * 2; x += sw * (u * Math.cos(sd) - v * Math.sin(sd)); y += sw * (u * Math.sin(sd) + v * Math.cos(sd)); } if (n && p.tierShift) { const [i, w] = tierAt(t), A = TR[i], B = TR[Math.min(n - 1, i + 1)]; x += A.x + (B.x - A.x) * w; y += A.y + (B.y - A.y) * w; } return [x, y]; };
+  let poise = null;
+  const ctr = t => { let x = lean * t * t * Math.cos(ld), y = lean * t * t * Math.sin(ld); if (sw) { const a = Math.PI * p.swayN * t * 2, g = sstep(0, 0.3, t), u = Math.sin(a) * g, v = p.coil * (1 - Math.cos(a)) * 0.5 * g * 2; x += sw * (u * Math.cos(sd) - v * Math.sin(sd)); y += sw * (u * Math.sin(sd) + v * Math.cos(sd)); } if (n && p.tierShift) { const [i, w] = tierAt(t), A = TR[i], B = TR[Math.min(n - 1, i + 1)]; x += A.x + (B.x - A.x) * w; y += A.y + (B.y - A.y) * w; } if (p.wander > 0) { const c = CH.path(t); x += c[0]; y += c[1]; } if (poise) { x += poise[0] * t; y += poise[1] * t; } return [x, y]; };
   const raw = (th, t) => { // ring radius in fired mm, before the passage is checked
-    const a = th - tw * t; let ln = field ? sampleField(field, th, t) : 0;
+    const wp = p.uneven > 0 ? CH.warp(th - tw * t) : 0, a = th - tw * t + wp; let ln = field ? sampleField(field, th + wp, t) : 0; const deep = p.uneven > 0 ? CH.deep(th - tw * t, t) : 1;
     if (n) { const [i, w, b] = tierAt(t), A = TR[i], B = TR[Math.min(n - 1, i + 1)]; ln += (secLn(a - A.turn, t) + A.ln) * (1 - w) + (w ? (secLn(a - B.turn, t) + B.ln) * w : 0) + p.tierBulge * b; } else ln += secLn(a, t);
-    return rad(t) * Math.exp(ln);
+    if (deep !== 1) ln *= deep;
+    if (p.odd > 0) { const [dt, dl] = CH.side(th, t); return CH.swell(rad(clamp(t + dt, 0, 1)) * Math.exp(ln + dl), th, t, rad(t)); }
+    return CH.any ? CH.swell(rad(t) * Math.exp(ln), th, t, rad(t)) : rad(t) * Math.exp(ln);
   };
   // passage: no ring may be narrower than the clear opening plus the wall
   const G = 240, need = p.mouthMin / 2 + p.wall, g = new Float32Array(G), mn = new Float64Array(G); let widened = 0;
@@ -599,9 +626,14 @@ function macroOf(p) {
   const gAt = t => { if (!gs) return 1; const f = clamp(t, 0, 1) * (G - 1), i = Math.min(G - 2, Math.floor(f)); return gs[i] + (gs[i + 1] - gs[i]) * (f - i); };
   // shaped rim: the edge dips below the full height, the dip runs out down the neck
   const level = rimLevel(p), RF = (RIMS[p.rimShape] || RIMS.level)[1], D = level ? 0 : Math.min(H * 0.28, (RF ? Math.abs(p.rimMm) : 0) + Math.abs(p.rimSlant || 0)), rs = D ? D / ((RF ? Math.abs(p.rimMm) : 0) + Math.abs(p.rimSlant || 0)) : 0, tR = 1 - clamp(3.2 * D / H, 0.16, 0.9), rd = p.rimDir * Math.PI / 180, rN = Math.max(1, Math.round(p.rimN));
-  const rimUp = a => RF ? RF(a - rd, rN, p.seed * 7 + 3) : 1, rimDip = a => rs * ((RF ? Math.abs(p.rimMm) * (1 - rimUp(a)) : 0) + Math.abs(p.rimSlant || 0) * (0.5 - 0.5 * Math.cos(a - rd))), rimW = t => { const u = clamp((t - tR) / (1 - tR), 0, 1); return u * u * (1.5 - 0.5 * u); };
+  const rimUp = a => RF ? RF(a - rd + (p.uneven > 0 ? CH.warp(a - rd) : 0), rN, p.seed * 7 + 3) : 1, rimDip = a => rs * ((RF ? Math.abs(p.rimMm) * (1 - rimUp(a)) : 0) + Math.abs(p.rimSlant || 0) * (0.5 - 0.5 * Math.cos(a - rd))), rimW = t => { const u = clamp((t - tR) / (1 - tR), 0, 1); return u * u * (1.5 - 0.5 * u); };
   const flare = (a, t) => { if (!RF || !p.rimFlare) return 0; const u = clamp((t - Math.min(tR, 0.8)) / (1 - Math.min(tR, 0.8)), 0, 1); return p.rimFlare * u * u * (rimUp(a) - 0.35); };
   const at = (th, t) => { const R = raw(th, t) * gAt(t) + flare(th - tw * t, t); return [R * Math.cos(th), R * Math.sin(th) * p.depthRatio, level ? 0 : -rimDip(th) * rimW(t)]; };
+  // chance may not topple the vase: when its weight drifts off the foot, the body leans back over it
+  if (CH.any || (n && p.loose > 0)) {
+    let mx = 0, my = 0, mz = 0, m = 0, fr = Infinity; for (let j = 0; j <= 48; j++) { const t = j / 48, c = ctr(t); let sx = 0, sy = 0, sr = 0; for (let i = 0; i < 36; i++) { const q = at((i + .5) / 36 * TAU, t), l = Math.hypot(q[0], q[1]); if (!j) fr = Math.min(fr, l); sx += (c[0] + q[0]) * l; sy += (c[1] + q[1]) * l; sr += l; } mx += sx; my += sy; mz += t * sr; m += sr; }
+    const d = Math.hypot(mx, my) / m, over = d - 0.2 * fr; if (over > 0) poise = [-mx / m / d * over / (mz / m), -my / m / d * over / (mz / m)];
+  }
   // rows by the longest path up the wall, so steps and corners get their share of points
   const M = 1600, cum = new Float64Array(M + 1), prev = []; for (let e = 0; e < 8; e++) { const q = at(e / 8 * TAU + 0.13, 0); prev.push([Math.hypot(q[0], q[1]), 0]); } let c0 = ctr(0), per = 0;
   for (let i = 1; i <= M; i++) { const t = i / M, c = ctr(t), dc = Math.hypot(c[0] - c0[0], c[1] - c0[1]); let m = 0; for (let e = 0; e < 8; e++) { const q = at(e / 8 * TAU + 0.13, t), h = [Math.hypot(q[0], q[1]), t * H + q[2]]; m = Math.max(m, Math.hypot(Math.abs(h[0] - prev[e][0]) + dc * 0.5, h[1] - prev[e][1])); prev[e] = h; } cum[i] = cum[i - 1] + m; c0 = c; }
@@ -1263,7 +1295,7 @@ function vary(parent, opt) {
   if (vs.lean) { p.lean = clamp(parent.lean + ln * 0.6, 0, 0.4); p.leanDir = Math.round(mod(parent.leanDir + lnd, 360)); }
   if (vs.size) { p.height = Math.round(clamp(parent.height * (1 + sz), 80, 600)); p.width = Math.round(clamp(parent.width * (1 + wd), 60, 450)); }
   if (vs.surface) for (const q of ['k1', 'k2']) if (parent[q] && parent[q] !== 'none') { const c = r(), d = r(), e = r(); p[q + 'gap'] = +clamp(parent[q + 'gap'] * (1 + (c - 0.5) * 0.7 * a), 1.5, 90).toFixed(1); p[q + 'mm'] = +clamp(parent[q + 'mm'] * (1 + (d - 0.5) * 0.7 * a), -25, 25).toFixed(2); p[q + 'var'] = clamp((parent[q + 'var'] || 0) + (e - 0.5) * 0.5 * a, 0, 1); p.seed = surf.seed; }
-  if (vs.silhouette) { if (parent.tiers >= 2) { p.tierStep = clamp(parent.tierStep + j(6 * a), 0, 60); p.tierTurn = clamp(parent.tierTurn + j(12 * a), -90, 90); } if (parent.rimShape && parent.rimShape !== 'level') p.rimMm = clamp(parent.rimMm + j(8 * a), 2, 80); if (parent.sway) p.sway = clamp(parent.sway + j(0.08 * a), 0.03, 0.6); }
+  if (vs.silhouette) { if (parent.tiers >= 2) { p.tierStep = clamp(parent.tierStep + j(6 * a), 0, 60); p.tierTurn = clamp(parent.tierTurn + j(12 * a), -90, 90); } if (parent.rimShape && parent.rimShape !== 'level') p.rimMm = clamp(parent.rimMm + j(8 * a), 2, 80); if (parent.odd || parent.wander || parent.swells || parent.uneven || parent.loose) p.luck = 1 + (surf.seed * 131 + (parent.luck || 1) * 17) % 998; if (parent.sway) p.sway = clamp(parent.sway + j(0.08 * a), 0.03, 0.6); }
   const code = 'S' + opt.series + '-' + String(opt.index).padStart(2, '0');
   p.name = (opt.baseName || parent.name) + ' · ' + code; p.preset = null;
   p.variation = { code, series: opt.series, index: opt.index, strength: opt.strength, vary: vs, parent: opt.baseName || parent.name };
@@ -1344,6 +1376,20 @@ const PRESETS = {
 };
 // ---------- Vasa 2 starting forms ----------
 Object.assign(PRESETS, {
+  'Off balance': {
+    'Slumped jar': { height: 290, width: 215, profile: [.66, .84, .95, 1, 1, .97, .9, .8, .68, .57, .51, .5, .55], odd: .85, luck: 23, grain: .08, seed: 31 },
+    'Wind bottle': { height: 420, width: 185, profile: [.72, .92, 1, .97, .85, .68, .54, .45, .4, .37, .37, .4, .47], odd: .5, wander: .6, luck: 4, seed: 32 },
+    'Knuckle': { height: 310, width: 190, profile: [.68, .8, .9, .97, 1, .98, .93, .85, .75, .65, .58, .56, .6], odd: .4, swells: 5, swellMm: 30, luck: 8, seed: 33 },
+    'Uneven melon': { height: 260, width: 220, profile: [.6, .8, .94, 1, 1, .97, .89, .77, .62, .5, .45, .45, .5], secFoot: 'mallow', secBody: 'mallow', secMouth: 'round', secHigh: .55, secSoft: .25, uneven: 1, odd: .45, luck: 12, seed: 34 },
+    'Loose blocks': { height: 380, width: 170, profile: [1, 1, 1, 1, 1, .98, .95, .92, .88, .84, .8, .78, .78], secFoot: 'square', secBody: 'square', secMouth: 'square', secSoft: .14, tiers: 5, tierHigh: 1, tierTurn: 9, tierEdge: 6, tierStep: 4, loose: .75, luck: 6, rimClean: .03, seed: 35 },
+    'Fallen cushions': { height: 300, width: 205, profile: [.9, .97, 1, 1, .98, .95, .9, .84, .76, .66, .56, .52, .56], tiers: 5, tierHigh: .86, tierBulge: .24, tierEdge: 16, loose: .9, odd: .35, luck: 15, seed: 36 },
+    'Windblown star': { height: 350, width: 195, profile: [.68, .78, .88, .96, 1, .98, .91, .81, .71, .63, .59, .61, .69], secFoot: 'star', secBody: 'star', secMouth: 'star', secSoft: .22, twist: 55, uneven: .9, wander: .35, luck: 5, seed: 37 },
+    'Old root': { height: 380, width: 165, profile: [.95, .9, .88, .9, .95, 1, .98, .9, .8, .7, .64, .64, .7], odd: .6, wander: .55, swells: 4, swellMm: 18, luck: 21, k1: 'wood', k1gap: 7, k1mm: 1.6, k1stretch: 1.4, rimShape: 'torn', rimN: 6, rimMm: 20, seed: 38 },
+    'Two halves': { height: 310, width: 190, profile: [.72, .84, .94, 1, 1, .95, .87, .77, .69, .64, .63, .66, .74], secFoot: 'twin', secBody: 'twin', secMouth: 'twin', secSoft: .16, uneven: 1, odd: .5, twist: 25, rimSlant: 30, rimDir: 180, luck: 3, seed: 39 },
+    'Torn lily': { height: 340, width: 210, profile: [.54, .52, .52, .55, .6, .66, .7, .72, .74, .78, .84, .92, 1], rimShape: 'petals', rimN: 5, rimMm: 46, rimFlare: 24, uneven: .9, odd: .5, wander: .25, luck: 9, seed: 40 },
+    'River boulder': { height: 240, width: 240, profile: [.62, .84, .96, 1, .99, .94, .85, .72, .57, .44, .38, .38, .42], secFoot: 'pebble', secBody: 'pebble', secMouth: 'round', odd: .7, swells: 3, swellMm: 24, luck: 17, k1: 'pores', k1gap: 7, k1mm: .7, k1patch: .5, seed: 30 },
+    'Walking column': { height: 450, width: 135, profile: [1, .96, .93, .92, .94, .97, .98, .95, .9, .85, .83, .87, .95], secFoot: 'round', secBody: 'triangle', secMouth: 'oval', secSoft: .6, twist: 90, wander: .8, odd: .4, luck: 27, seed: 29 },
+  },
   'New bodies': {
     'Begonia vase': { height: 320, width: 190, profile: [.62, .72, .86, .97, 1, .98, .9, .78, .64, .54, .5, .54, .66], secFoot: 'begonia', secBody: 'begonia', secMouth: 'begonia', secSoft: .2, seed: 41 },
     'Square to round': { height: 330, width: 170, profile: [.92, .96, 1, 1, .99, .96, .9, .82, .72, .62, .56, .55, .6], secFoot: 'square', secBody: 'square', secMouth: 'round', secSoft: .22, secLow: .2, secHigh: .35, seed: 42 },
@@ -1394,7 +1440,7 @@ const OUTLINES = [
 ];
 const SKIN_WORD = { throwing: 'thrown', combed: 'combed', flutes: 'fluted', chisel: 'chiselled', scales: 'scaled', petals: 'lotus', sea: 'sea', weave: 'woven', cord: 'corded', hobnail: 'hobnail', comb6: 'honeycomb', beads: 'beaded', spikes: 'spiked', thorns: 'thorny', crackle: 'cracked', net: 'veined', coral: 'coral', bark: 'bark', wood: 'driftwood', rock: 'rock', terraces: 'terraced', cloth: 'draped', wrinkles: 'wrinkled', drips: 'dripping', pores: 'porous' };
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function invent(R = Math.random) {
+function invent(R = Math.random, wild = .6) { // wild: 0 even and calm, 1 far off balance
   const pick = a => a[Math.floor(R() * a.length)], u = (a, b) => a + R() * (b - a), r2 = v => +v.toFixed(2), o = pick(OUTLINES), f = {}, w = []; let pr = o[3].slice();
   if (R() < .3) { const b = pick(OUTLINES)[3], m = u(.25, .75); pr = pr.map((v, i) => v + (b[i] - v) * m); }
   const jit = pr.map(() => u(-.07, .07)); f.profile = pr.map((v, i) => r2(Math.min(1.1, Math.max(.3, v + (jit[Math.max(0, i - 1)] + 2 * jit[i] + jit[Math.min(12, i + 1)]) / 4)))); f.height = Math.round(o[1] * u(.8, 1.3)); f.width = Math.round(o[2] * u(.85, 1.2)); f.seed = 1 + Math.floor(R() * 98); f.lip = R() < .2 ? 3 : 0;
@@ -1409,9 +1455,21 @@ function invent(R = Math.random) {
   if (k && !f.k1patch && (f.k1hi || f.k1lo) && R() < .5) { const e = pick(['pores', 'throwing', 'combed', 'wrinkles', 'cord', 'net']); if (e !== k) Object.assign(f, { k2: e, k2gap: VC.SKINS[e].g, k2mm: r2(VC.SKINS[e].mm * .6), k2fade: f.k1fade }, f.k1hi ? { k2lo: f.k1hi } : { k2hi: f.k1lo }); }
   if (R() < .4) { f.grain = r2(u(.05, .2)); f.grainGap = +u(1.2, 3).toFixed(1); }
   if (!k && body === 'round' && way >= .5) { f.lobes = Math.round(u(5, 18)); f.lobeDepth = r2(u(.04, .12)); f.lobeSharp = +u(.7, 2.6).toFixed(1); f.twist = Math.round(u(-120, 120)); w.push('ribbed'); }
+  if (wild > 0 && R() < .45 + wild * .5) { // no two sides alike
+    const g = () => r2(Math.min(1, wild * u(.6, 1.35))); f.luck = 1 + Math.floor(R() * 998); f.odd = g(); const e = R(); if (!f.sway && !stack && e < .5) f.wander = r2(g() * .85); if (!stack && !deep.includes(body) && R() < .35) { f.swells = Math.round(u(2, 6)); f.swellMm = Math.round(f.width * u(.06, .17) * (.5 + wild * .6)); }
+    if (body !== 'round' || f.lobes || (f.rimShape && f.rimShape !== 'torn')) f.uneven = g(); if (stack) f.loose = g(); if (w.length < 2 || !k) w.push(f.wander > .3 ? 'wandering' : f.swells ? 'swollen' : f.loose > .4 ? 'loose' : 'lopsided');
+    const thin = ['twin', 'leaf', 'oval', 'sail', 'star', 'bean', 'drop'].includes(f.secFoot) ? .68 : 1, want = Math.min(1, .34 * f.height / (f.width * thin)); for (let i = 0; i < 5; i++) { const q = 1 - i / 5; f.profile[i] = r2(f.profile[i] + Math.max(0, want - f.profile[i]) * q); } // a wide enough foot to stand on
+  }
   const seen = [...new Set(w)].slice(0, 3); return { ...f, name: cap1([...seen, o[0]].join(' ')) };
 }
 const SECTION_WORD = { oval: 'oval', leaf: 'leaf', drop: 'drop', bean: 'bean', triangle: 'three-sided', square: 'square', pentagon: 'five-sided', hexagon: 'six-sided', octagon: 'eight-sided', begonia: 'begonia', plum: 'plum blossom', mallow: 'mallow', lotus: 'lobed', twin: 'twin', triple: 'triplet', cloud: 'cloud', star: 'star', sail: 'sail' };
+// any vase, thrown off balance: the same vase with a new accident in it
+function unsettle(p, wild = .6, R = Math.random) {
+  const u = (a, b) => a + R() * (b - a), r2 = v => +v.toFixed(2), g = () => r2(Math.min(1, wild * u(.65, 1.35))), sec = ['secFoot', 'secBody', 'secMouth'].some(k => p[k] && p[k] !== 'round'), way = R(), on = p.odd > 0 || p.wander > 0 || p.swells >= 1 || p.uneven > 0 || p.loose > 0, o = { luck: 1 + Math.floor(R() * 998) };
+  if (on) return o; // already uneven: only the accident changes, your amounts stay
+  o.odd = g(); if (way < .55 && !p.sway) o.wander = r2(g() * .8); else if (!sec && way < .85) { o.swells = Math.round(u(2, 5)); o.swellMm = Math.round(p.width * u(.07, .15) * (.5 + wild * .6)); }
+  if (sec || p.lobes || p.sides >= 3 || (p.rimShape && p.rimShape !== 'level')) o.uneven = g(); if (p.tiers >= 2) o.loose = g(); return o;
+}
 const IRR_KEYS = ['face', 'faceDir', 'faceSoft', 'faceB', 'faceBAmt', 'bandBase', 'bandMid', 'bandTop', 'bandLow', 'bandHigh', 'bandSoft', 'asym', 'asymSeed', 'asymShape'];
 const irrDefaults = () => Object.fromEntries([...IRR_KEYS, ...VC.RICH_KEYS].map(k => [k, D[k]])); // older designs have none of these: they open as they were
 const FORM_KEYS = [...IRR_KEYS, ...VC.RICH_KEYS, 'seed', 'height', 'width', 'depthRatio', 'profile', 'foot', 'footClean', 'rimClean', 'lip', 'lobes', 'lobeDepth', 'lobeSharp', 'twist', 'irregular', 'detail', 'bumps', 'bumpSize', 'bumpHeight', 'strata', 'strataDepth', 'lean', 'leanDir', 'sides', 'facet', 'push', 'pushDir', 'pushHeight', 'smoothness'];
@@ -1436,6 +1494,7 @@ const SL = {
   k1: [['k1gap', 'Size', 1.5, 90, .5, v => v + ' mm'], ['k1mm', 'Relief', -25, 25, .1, v => (v < 0 ? 'reversed ' : '') + Math.abs(v).toFixed(1) + ' mm'], ['k1edge', 'Edge', 0, 1, .01, v => v < .33 ? 'soft' : v < .7 ? 'medium' : 'sharp'], ['k1stretch', 'Stretch upward', .3, 4, .05, v => '×' + v.toFixed(2)], ['k1var', 'Irregularity', 0, 1, .01, v => Math.round(v * 100) + '%'], ['k1lo', 'Starts at', 0, .95, .01, v => v ? Math.round(v * 100) + '% up' : 'the foot'], ['k1hi', 'Ends at', .05, 1, .01, v => v < 1 ? Math.round(v * 100) + '% up' : 'the rim'], ['k1fade', 'Border', .01, .3, .01, v => v < .04 ? 'sharp' : v < .12 ? 'soft' : 'gradual'], ['k1patch', 'In patches', 0, .95, .01, v => v ? Math.round(v * 100) + '% bare' : 'no'], ['k1arc', 'Goes around', 30, 360, 5, v => v < 360 ? v + '°' : 'all round'], ['k1dir', 'Facing', 0, 359, 1, v => v + '°']],
   k2: [['k2gap', 'Size', 1.5, 90, .5, v => v + ' mm'], ['k2mm', 'Relief', -25, 25, .1, v => (v < 0 ? 'reversed ' : '') + Math.abs(v).toFixed(1) + ' mm'], ['k2edge', 'Edge', 0, 1, .01, v => v < .33 ? 'soft' : v < .7 ? 'medium' : 'sharp'], ['k2stretch', 'Stretch upward', .3, 4, .05, v => '×' + v.toFixed(2)], ['k2var', 'Irregularity', 0, 1, .01, v => Math.round(v * 100) + '%'], ['k2lo', 'Starts at', 0, .95, .01, v => v ? Math.round(v * 100) + '% up' : 'the foot'], ['k2hi', 'Ends at', .05, 1, .01, v => v < 1 ? Math.round(v * 100) + '% up' : 'the rim'], ['k2fade', 'Border', .01, .3, .01, v => v < .04 ? 'sharp' : v < .12 ? 'soft' : 'gradual'], ['k2patch', 'In patches', 0, .95, .01, v => v ? Math.round(v * 100) + '% bare' : 'no'], ['k2arc', 'Goes around', 30, 360, 5, v => v < 360 ? v + '°' : 'all round'], ['k2dir', 'Facing', 0, 359, 1, v => v + '°']],
   grain: [['grain', 'Grain', 0, 1, .01, v => v ? v.toFixed(2) + ' mm' : 'none'], ['grainGap', 'Grain size', .8, 8, .1, v => v.toFixed(1) + ' mm']],
+  chance: [['odd', 'Lopsided', 0, 1, .01, v => v ? Math.round(v * 100) + '%' : 'even'], ['wander', 'Wandering body', 0, 1, .01, v => v ? Math.round(v * 100) + '%' : 'straight'], ['swells', 'Swellings', 0, 9, 1, v => v || 'none'], ['swellMm', 'Swelling height', -40, 60, 1, v => v < 0 ? 'hollows ' + -v + ' mm' : v + ' mm'], ['uneven', 'Unequal lobes', 0, 1, .01, v => v ? Math.round(v * 100) + '%' : 'equal'], ['loose', 'Loose tiers', 0, 1, .01, v => v ? Math.round(v * 100) + '%' : 'regular'], ['luck', 'Accident', 1, 999, 1, v => '#' + v]],
   sculpt: [['twist', 'Twist', -360, 360, 1, v => v + '°'], ['sway', 'Sway', 0, .6, .01, v => v ? Math.round(v * 100) + '%' : 'upright'], ['swayN', 'Bends', .5, 3, .25, v => v * 2], ['coil', 'Coil', 0, 1, .01, v => v ? Math.round(v * 100) + '%' : 'flat curve'], ['swayDir', 'Sway direction', 0, 359, 1, v => v + '°'],
     ['lean', 'Lean', 0, .4, .01, v => Math.round(v * 100) + '%'], ['leanDir', 'Lean direction', 0, 359, 1, v => v + '°'],
     ['push', 'Swell', -.3, .4, .01, v => Math.round(v * 100) + '%'], ['pushDir', 'Swell direction', 0, 359, 1, v => v + '°'], ['pushHeight', 'Swell height', 0, 1, .01, v => Math.round(v * 100) + '%'],
@@ -1454,7 +1513,7 @@ for (const [g, list] of Object.entries(SL)) {
   host.innerHTML = list.map(([k, lab, mn, mx, st]) => `<div class="row" id="r-${k}"><label for="s-${k}">${lab}</label><input type="range" id="s-${k}" min="${mn}" max="${mx}" step="${st}"><output id="o-${k}"></output></div>`).join('');
   for (const [k, , , , , fmt] of list) {
     const el = $('#s-' + k); inputs[k] = { el, fmt };
-    el.addEventListener('input', () => { P[k] = +el.value; $('#o-' + k).textContent = fmt(P[k]); if (['tiers', 'sway', 'rimSlant', 'grain'].includes(k)) syncRich(); change(k); });
+    el.addEventListener('input', () => { P[k] = +el.value; $('#o-' + k).textContent = fmt(P[k]); if (['tiers', 'sway', 'rimSlant', 'grain', 'odd', 'wander', 'swells', 'uneven', 'loose', 'lobes', 'sides'].includes(k)) syncRich(); change(k); });
     el.addEventListener('change', () => pushHistory());
   }
 }
@@ -1513,10 +1572,11 @@ function syncRich() {
   for (const k of ['k1', 'k2']) $('#sl-' + k).hidden = !P[k] || P[k] === 'none';
   $('#sl-sec').hidden = ['secFoot', 'secBody', 'secMouth'].every(k => P[k] === 'round'); const tiers = P.tiers >= 2; for (const k of ['tierTurn', 'tierStep', 'tierShift', 'tierBulge', 'tierEdge', 'tierLow', 'tierHigh']) $('#r-' + k).hidden = !tiers;
   for (const k of ['swayN', 'swayDir', 'coil']) $('#r-' + k).hidden = !P.sway; const shaped = P.rimShape !== 'level'; for (const k of ['rimN', 'rimMm', 'rimFlare']) $('#r-' + k).hidden = !shaped; $('#r-rimDir').hidden = !shaped && !P.rimSlant; $('#r-grainGap').hidden = !P.grain;
+  $('#r-loose').hidden = !tiers; $('#r-swellMm').hidden = !P.swells; const parts = !$('#sl-sec').hidden || P.lobes > 0 || P.sides >= 3 || shaped; $('#r-uneven').hidden = !parts; const ch = P.odd > 0 || P.wander > 0 || P.swells >= 1 || P.uneven > 0 || (tiers && P.loose > 0); $('#r-luck').hidden = $('#settle').hidden = !ch; $('#shake').textContent = ch ? 'Another accident' : 'Throw it off balance';
   $('#ease').checked = P.ease !== false; syncHand();
 }
 // ---------- starting forms as pictures, one family at a time ----------
-let fam = 'New bodies'; const THUMB = new Map();
+let fam = 'Off balance', wild = .6; const THUMB = new Map();
 function picture(params, img, key) { // one after the other, in their own background lane
   if (key && THUMB.has(key)) { img.src = THUMB.get(key); return Promise.resolve(); }
   return ENG.call('quick', { p: { ...D, ...params }, n: 24000 }, 'thumbs').then(({ f }) => { const u = thumbOf(f); if (key) THUMB.set(key, u); img.src = u; });
@@ -1530,7 +1590,7 @@ function drawFamily() {
 function markForm() { document.querySelectorAll('.fcard').forEach(c => c.setAttribute('aria-pressed', c.dataset.v === P.preset)); }
 // ---------- six new ideas ----------
 async function sixIdeas() {
-  const g = $('#ideas'), run = sixIdeas.run = {}; g.textContent = ''; $('#ideasBox').hidden = false; const list = Array.from({ length: 6 }, () => invent());
+  const g = $('#ideas'), run = sixIdeas.run = {}; g.textContent = ''; $('#ideasBox').hidden = false; const list = Array.from({ length: 6 }, () => invent(Math.random, wild));
   const cards = list.map(it => { const c = document.createElement('button'); c.className = 'fcard'; const im = document.createElement('img'); im.alt = ''; const s = document.createElement('span'); s.textContent = it.name; c.append(im, s); c.title = it.name; c.addEventListener('click', () => { P = { ...P, ...formFrom(it), name: it.name, preset: null, variation: undefined }; HAND.sel = -1; pushHistory(); syncUI(); change('all'); document.querySelectorAll('#ideas .fcard').forEach(x => x.setAttribute('aria-pressed', x === c)); }); g.append(c); return im; });
   for (let i = 0; i < 6; i++) { if (sixIdeas.run !== run) return; try { await picture(formFrom(list[i]), cards[i]); } catch (e) { } }
 }
@@ -1589,11 +1649,15 @@ function drawPath(L) { if (handLine) { group.remove(handLine); handLine.geometry
     const c = handStart(T); P.touches = [...(P.touches || []), { t: T, pts: L.map(h => [+h[0].toFixed(2), +h[1].toFixed(4)]), r: c.r, m: c.m, a: c.a, ...(T === 'stamp' ? { s: HAND.stamp } : {}) }].slice(-80); HAND.sel = P.touches.length - 1; pushHistory(); syncHand(); change('hand');
   });
 }
+// ---------- chance ----------
+document.querySelectorAll('#wild button').forEach(b => b.addEventListener('click', () => { wild = +b.dataset.v; setSeg('#wild', b.dataset.v); if (!$('#ideasBox').hidden) sixIdeas(); }));
+$('#shake').addEventListener('click', () => { P = { ...P, ...unsettle(P, wild || .35), preset: null }; pushHistory(); syncUI(); change('odd'); });
+$('#settle').addEventListener('click', () => { P = { ...P, odd: 0, wander: 0, swells: 0, uneven: 0, loose: 0, preset: null }; pushHistory(); syncUI(); change('odd'); });
 document.querySelectorAll('#fams .chip').forEach(c => c.addEventListener('click', () => { fam = c.dataset.f; drawFamily(); }));
 $('#six').addEventListener('click', sixIdeas);
 const rnd = Math.random;
 $('#random').addEventListener('click', () => {
-  HAND.sel = -1; if (rnd() < .8) { const f = invent(); P = { ...P, ...formFrom(f), name: f.name, preset: null, variation: undefined }; pushHistory(); syncUI(); change('all'); return; }
+  HAND.sel = -1; if (rnd() < .8) { const f = invent(Math.random, wild); P = { ...P, ...formFrom(f), name: f.name, preset: null, variation: undefined }; pushHistory(); syncUI(); change('all'); return; }
   const pickOf = g => { const n = Object.keys(PRESETS[g]); return n[Math.floor(rnd() * n.length)]; };
   const mode = rnd(), base = pickOf(mode < .5 ? 'Classic' : 'Abstract');
   const f = formFrom(presetParams(base)), j = (v, a, lo, hi) => Math.min(hi, Math.max(lo, v + (rnd() * 2 - 1) * a));
@@ -1627,7 +1691,7 @@ $('#mutate').addEventListener('click', () => {
   const j = (v, a, lo, hi) => Math.min(hi, Math.max(lo, v + (rnd() * 2 - 1) * a));
   P.profile = P.profile.map(v => j(v, .05, .12, 1.15)); P.twist = Math.round(j(P.twist, 25, -360, 360)); P.irregular = j(P.irregular, .05, 0, .8);
   if (P.lobeDepth) P.lobeDepth = j(P.lobeDepth, .015, -.2, .3); P.preset = null;
-  if (VC.isRich(P)) { P.seed = 1 + Math.floor(rnd() * 98); for (const q of ['k1', 'k2']) if (P[q] !== 'none') { P[q + 'gap'] = +j(P[q + 'gap'], P[q + 'gap'] * .2, 1.5, 90).toFixed(1); P[q + 'mm'] = +j(P[q + 'mm'], Math.abs(P[q + 'mm']) * .2, -25, 25).toFixed(2); P[q + 'var'] = j(P[q + 'var'], .15, 0, 1); } if (P.tiers >= 2) P.tierTurn = Math.round(j(P.tierTurn, P.tierTurn ? 8 : 0, -90, 90)); if (P.sway) P.sway = j(P.sway, .06, .03, .6); if (P.rimShape !== 'level') P.rimMm = Math.round(j(P.rimMm, 6, 2, 90)); }
+  if (VC.isRich(P)) { P.seed = 1 + Math.floor(rnd() * 98); for (const q of ['k1', 'k2']) if (P[q] !== 'none') { P[q + 'gap'] = +j(P[q + 'gap'], P[q + 'gap'] * .2, 1.5, 90).toFixed(1); P[q + 'mm'] = +j(P[q + 'mm'], Math.abs(P[q + 'mm']) * .2, -25, 25).toFixed(2); P[q + 'var'] = j(P[q + 'var'], .15, 0, 1); } if (P.tiers >= 2) P.tierTurn = Math.round(j(P.tierTurn, P.tierTurn ? 8 : 0, -90, 90)); if (P.sway) P.sway = j(P.sway, .06, .03, .6); if (P.odd || P.wander || P.swells || P.uneven || P.loose) P.luck = 1 + Math.floor(rnd() * 998); if (P.rimShape !== 'level') P.rimMm = Math.round(j(P.rimMm, 6, 2, 90)); }
   pushHistory(); syncUI(); change('all');
 });
 
