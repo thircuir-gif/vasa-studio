@@ -1,6 +1,6 @@
 # Vasa Studio
 
-A browser-based generator for functional vases for slip casting, from reinterpreted classic Jingdezhen shapes to abstract forms.
+A browser-based generator for functional vases for slip casting, from reinterpreted classic Jingdezhen shapes to abstract forms. Choose the silhouette, cross-sections and rim, dress it in surface skins measured in fired millimetres, work by hand on one spot, then plan the plaster mold and export files for 3D printing.
 
 Made by Jeremie Thircuir for jade porcelain work in Jingdezhen.
 
