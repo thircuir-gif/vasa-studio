@@ -510,13 +510,26 @@ const RICH_DEFAULTS = {
   k1: 'none', k1gap: 12, k1mm: 2, k1edge: 0.5, k1stretch: 1, k1var: 0.4, k1lo: 0, k1hi: 1, k1fade: 0.05, k1patch: 0, k1arc: 360, k1dir: 0,
   k2: 'none', k2gap: 5, k2mm: 0.8, k2edge: 0.5, k2stretch: 1, k2var: 0.4, k2lo: 0, k2hi: 1, k2fade: 0.05, k2patch: 0, k2arc: 360, k2dir: 0,
   grain: 0, grainGap: 2, ease: true, touches: [],
+  outline: null, outBase: null, depths: null, secCut: null,             // a silhouette drawn point by point: [height 0..1, radius, 1 = corner]; depth against width by height; heights where the section changes at once
   odd: 0, wander: 0, swells: 0, swellMm: 14, uneven: 0, loose: 0, luck: 1, // chance: one-sided body, wandering axis, swellings, unequal lobes, loose tiers
 };
 const RICH_KEYS = Object.keys(RICH_DEFAULTS);
 Object.assign(DEFAULTS, RICH_DEFAULTS);
 const skinOn = (p, q) => p[q] && p[q] !== 'none' && Math.abs(p[q + 'mm']) > 0;
+const outlined = p => Array.isArray(p.outline) && p.outline.length > 2;
+// a curve through any number of points, evenly smooth between corners; read by height
+const DRAWN = new Map();
+function drawnCurve(pts, soft = 0.012) {
+  const key = JSON.stringify([pts, soft]); if (DRAWN.has(key)) return DRAWN.get(key);
+  const M = 4000, n = pts.length, T = new Float64Array(M + 1), d = pts.map(() => 0), h = [], m = []; for (let i = 0; i < n - 1; i++) { h.push(Math.max(1e-6, pts[i + 1][0] - pts[i][0])); m.push((pts[i + 1][1] - pts[i][1]) / h[i]); }
+  const side = [pts.map(() => 0), pts.map(() => 0)]; for (let i = 0; i < n; i++) { if (i === 0 || i === n - 1 || pts[i][2]) { side[0][i] = m[Math.max(0, i - 1)]; side[1][i] = m[Math.min(n - 2, i)]; } else { const v = m[i - 1] * m[i] <= 0 ? 0 : (h[i - 1] + h[i]) * 3 / ((2 * h[i] + h[i - 1]) / m[i - 1] + (h[i] + 2 * h[i - 1]) / m[i]); side[0][i] = side[1][i] = v; } }
+  let i = 0; for (let q = 0; q <= M; q++) { const t = clamp(q / M, pts[0][0], pts[n - 1][0]); while (i < n - 2 && t > pts[i + 1][0]) i++; const u = (t - pts[i][0]) / h[i], a = side[1][i] * h[i], b = side[0][i + 1] * h[i], y0 = pts[i][1], y1 = pts[i + 1][1]; T[q] = y0 + u * (a + u * (3 * (y1 - y0) - 2 * a - b + u * (a + b - 2 * (y1 - y0)))); }
+  // evened out so that light runs over it without a break, but never across a corner
+  const cut = [0, ...pts.slice(1, -1).filter(q => q[2]).map(q => Math.round(q[0] * M)), M], w0 = Math.round(soft * M); for (let c = 0; c < cut.length - 1; c++) { const a = cut[c], b = cut[c + 1]; for (let e = 0; e < 3; e++) { const o = T.slice(a, b + 1), P = new Float64Array(b - a + 2); for (let k = 0; k <= b - a; k++) P[k + 1] = P[k] + o[k]; for (let k = 0; k <= b - a; k++) { const w = Math.min(w0, k, b - a - k); T[a + k] = (P[k + w + 1] - P[k - w]) / (2 * w + 1); } } }
+  const f = t => { const v = clamp(t, 0, 1) * M, k = Math.min(M - 1, Math.floor(v)); return T[k] + (T[k + 1] - T[k]) * (v - k); }; DRAWN.set(key, f); if (DRAWN.size > 60) DRAWN.delete(DRAWN.keys().next().value); return f;
+}
 const chanceOn = p => p.odd > 0 || p.wander > 0 || (p.swells >= 1 && p.swellMm !== 0) || p.uneven > 0;
-const isRich = p => !!((p.crisp > 0) || ['secFoot', 'secBody', 'secMouth'].some(k => p[k] && p[k] !== 'round') || p.tiers >= 2 || p.sway || chanceOn(p) || (p.rimShape && p.rimShape !== 'level') || p.rimSlant || skinOn(p, 'k1') || skinOn(p, 'k2') || p.grain > 0 || touchesOf(p).length);
+const isRich = p => !!(outlined(p) || p.depths || p.secCut || (p.crisp > 0) || ['secFoot', 'secBody', 'secMouth'].some(k => p[k] && p[k] !== 'round') || p.tiers >= 2 || p.sway || chanceOn(p) || (p.rimShape && p.rimShape !== 'level') || p.rimSlant || skinOn(p, 'k1') || skinOn(p, 'k2') || p.grain > 0 || touchesOf(p).length);
 
 // ---------- small tools ----------
 function rng2(s) { s = Math.imul(s | 0, 2654435761) | 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -537,6 +550,7 @@ const discs = list => a => { let m = 0; const c = Math.cos(a), s = Math.sin(a); 
 const flower = (n, off, r) => discs(Array.from({ length: n }, (_, i) => [off * Math.cos(i / n * TAU), off * Math.sin(i / n * TAU), r]).concat([[0, 0, off * 0.8]]));
 const SECTIONS = {
   round: ['Round', () => 1],
+  cushion: ['Cushion, flat front', a => Math.pow(Math.pow(Math.abs(Math.cos(a)), 2.7) + Math.pow(Math.abs(Math.sin(a)), 2.7), -1 / 2.7)],
   oval: ['Oval', a => 1 / Math.hypot(Math.cos(a) / 1.2, Math.sin(a) / 0.83)],
   leaf: ['Leaf', a => { const s = Math.abs(Math.sin(a)); return -0.8 * s + Math.sqrt(0.64 * s * s + 1.7 * 1.7 * 0.55 - 0.64); }],
   drop: ['Drop', null],
@@ -596,16 +610,16 @@ function chanceOf(p, W) {
 
 // ---------- the bare vessel as one function of angle and height, the same at every mesh size ----------
 let MAC = [null, null];
-const bodyKey = p => JSON.stringify([p.seed, p.height, p.width, p.depthRatio, p.profile, p.foot, p.footClean, p.rimClean, p.lip, p.lobes, p.lobeDepth, p.lobeSharp, p.twist, p.irregular, p.detail, p.bumps, p.bumpSize, p.bumpHeight, p.strata, p.strataDepth, p.lean, p.leanDir, p.sides, p.facet, p.push, p.pushDir, p.pushHeight, p.smoothness, p.mouthMin, p.wall, p.face, p.faceDir, p.faceSoft, p.faceB, p.faceBAmt, p.bandBase, p.bandMid, p.bandTop, p.bandLow, p.bandHigh, p.bandSoft, p.asym, p.asymSeed, p.asymShape, p.crisp, p.secFoot, p.secBody, p.secMouth, p.secSoft, p.secLow, p.secHigh, p.secAmt, p.tiers, p.tierTurn, p.tierStep, p.tierShift, p.tierBulge, p.tierEdge, p.tierLow, p.tierHigh, p.sway, p.swayN, p.swayDir, p.coil, p.odd, p.wander, p.swells, p.swellMm, p.uneven, p.loose, p.luck, p.rimShape, p.rimN, p.rimMm, p.rimFlare, p.rimSlant, p.rimDir]);
+const bodyKey = p => JSON.stringify([p.seed, p.height, p.width, p.depthRatio, p.profile, p.foot, p.footClean, p.rimClean, p.lip, p.lobes, p.lobeDepth, p.lobeSharp, p.twist, p.irregular, p.detail, p.bumps, p.bumpSize, p.bumpHeight, p.strata, p.strataDepth, p.lean, p.leanDir, p.sides, p.facet, p.push, p.pushDir, p.pushHeight, p.smoothness, p.mouthMin, p.wall, p.face, p.faceDir, p.faceSoft, p.faceB, p.faceBAmt, p.bandBase, p.bandMid, p.bandTop, p.bandLow, p.bandHigh, p.bandSoft, p.asym, p.asymSeed, p.asymShape, p.crisp, p.secFoot, p.secBody, p.secMouth, p.secSoft, p.secLow, p.secHigh, p.secAmt, p.tiers, p.tierTurn, p.tierStep, p.tierShift, p.tierBulge, p.tierEdge, p.tierLow, p.tierHigh, p.sway, p.swayN, p.swayDir, p.coil, p.odd, p.wander, p.swells, p.swellMm, p.uneven, p.loose, p.luck, p.outline, p.outBase, p.depths, p.secCut, p.rimShape, p.rimN, p.rimMm, p.rimFlare, p.rimSlant, p.rimDir]);
 function macroOf(p) {
   const key = bodyKey(p); if (MAC[0] === key) return MAC[1];
-  const H = p.height, W = p.width / 2, prof = makeProfile(p), CH = chanceOf(p, W), lip = Math.max(0, p.lip || 0), lw = Math.max(0.012, lip * 1.8 / H), rad = t => prof(t) * W + (lip > 0 ? lip * Math.exp(-(((t - (1 - lw)) / lw) ** 2)) : 0);
+  const H = p.height, W = p.width / 2, prof = makeProfile(p), CH = chanceOf(p, W), depF = p.depths ? drawnCurve(p.depths) : null, dep = t => depF ? p.depthRatio * depF(t) : p.depthRatio, SC = p.secCut, secW = t => SC ? [1 - sstep(SC[0] - 0.003, SC[0] + 0.003, t), sstep(SC[1] - 0.003, SC[1] + 0.003, t)] : [1 - sstep(0.02, Math.max(0.06, p.secLow), t), sstep(Math.min(0.94, p.secHigh), 0.99, t)], lip = Math.max(0, p.lip || 0), lw = Math.max(0.012, lip * 1.8 / H), rad = t => prof(t) * W + (lip > 0 ? lip * Math.exp(-(((t - (1 - lw)) / lw) ** 2)) : 0);
   const plain = !p.lobes && !p.irregular && !p.bumps && !(p.strata && p.strataDepth) && !(p.sides >= 3 && p.facet) && !p.push && !irregularOn(p), field = plain ? null : buildField(p);
   const T = [p.secFoot, p.secBody, p.secMouth].map(n => n && n !== 'round' ? sectionTable(n, p.secSoft, p.seed) : null), hasSec = T.some(Boolean), tw = p.twist * Math.PI / 180, amt = p.secAmt == null ? 1 : p.secAmt;
   // where a neck is too narrow for a deep section, the section calms down toward a circle instead of the neck swelling
   const KS = 160, kSec = new Float32Array(KS + 1).fill(1);
-  if (hasSec) { const lows = T.map(q => q ? q.reduce((m, v) => Math.min(m, v), 0) * amt : 0), nd = p.mouthMin / 2 + p.wall + 0.5; for (let i = 0; i <= KS; i++) { const t = i / KS, wF = 1 - sstep(0.02, Math.max(0.06, p.secLow), t), wM = sstep(Math.min(0.94, p.secHigh), 0.99, t), lw2 = wF * lows[0] + Math.max(0, 1 - wF - wM) * lows[1] + wM * lows[2], room = Math.log(rad(t) * Math.min(1, p.depthRatio) / nd); if (lw2 < -1e-4 && room < -lw2) kSec[i] = Math.max(0, room) / -lw2; } const o = kSec.slice(); for (let i = 0; i <= KS; i++) for (let e = -5; e <= 5; e++) kSec[i] = Math.min(kSec[i], o[clamp(i + e, 0, KS)]); blur2(kSec, 1, KS + 1, 0, 2.5, false); }
-  const secLn = (a, t) => { if (!hasSec) return 0; const fk = clamp(t, 0, 1) * KS, ik = Math.min(KS - 1, Math.floor(fk)), amt2 = amt * (kSec[ik] + (kSec[ik + 1] - kSec[ik]) * (fk - ik)), wF = 1 - sstep(0.02, Math.max(0.06, p.secLow), t), wM = sstep(Math.min(0.94, p.secHigh), 0.99, t), wB = Math.max(0, 1 - wF - wM); return amt2 * ((T[0] && wF ? wF * readT(T[0], a) : 0) + (T[1] && wB ? wB * readT(T[1], a) : 0) + (T[2] && wM ? wM * readT(T[2], a) : 0)); };
+  if (hasSec) { const lows = T.map(q => q ? q.reduce((m, v) => Math.min(m, v), 0) * amt : 0), nd = p.mouthMin / 2 + p.wall + 0.5; for (let i = 0; i <= KS; i++) { const t = i / KS, [wF, wM] = secW(t), lw2 = wF * lows[0] + Math.max(0, 1 - wF - wM) * lows[1] + wM * lows[2], room = Math.log(rad(t) * Math.min(1, dep(t)) / nd); if (lw2 < -1e-4 && room < -lw2) kSec[i] = Math.max(0, room) / -lw2; } const o = kSec.slice(); for (let i = 0; i <= KS; i++) for (let e = -5; e <= 5; e++) kSec[i] = Math.min(kSec[i], o[clamp(i + e, 0, KS)]); blur2(kSec, 1, KS + 1, 0, 2.5, false); }
+  const secLn = (a, t) => { if (!hasSec) return 0; const fk = clamp(t, 0, 1) * KS, ik = Math.min(KS - 1, Math.floor(fk)), amt2 = amt * (kSec[ik] + (kSec[ik + 1] - kSec[ik]) * (fk - ik)), [wF, wM] = secW(t), wB = Math.max(0, 1 - wF - wM); return amt2 * ((T[0] && wF ? wF * readT(T[0], a) : 0) + (T[1] && wB ? wB * readT(T[1], a) : 0) + (T[2] && wM ? wM * readT(T[2], a) : 0)); };
   // stacked tiers: each has its own turn, size and place, joined by a step
   const n = p.tiers >= 2 ? Math.round(p.tiers) : 0, r = rng2(p.seed * 17 + 11), TR0 = Array.from({ length: n }, (_, i) => { const a = r() * TAU, q = 0.35 + 0.65 * r(); return { turn: i * p.tierTurn * Math.PI / 180, ln: i === n - 1 ? 0 : Math.log(Math.max(0.3, 1 + (i % 2 ? -1 : 1) * p.tierStep / W * (0.7 + 0.3 * r()))), x: i ? Math.cos(a) * q * p.tierShift : 0, y: i ? Math.sin(a) * q * p.tierShift : 0 }; }), TR = p.loose > 0 ? CH.loosen(TR0) : TR0, TB = p.loose > 0 && n ? CH.bounds(n) : null;
   const tierAt = t => { const lo = p.tierLow, hi = Math.max(lo + 0.1, p.tierHigh), q0 = (t - lo) / (hi - lo), q = TB && q0 > 0 && q0 < 1 ? CH.which(TB, q0) : q0 * n, e = clamp(p.tierEdge / 2 / (H * (hi - lo) / n), 0.01, 0.5); let i = clamp(Math.floor(q), 0, n - 1), w = 0; const f = q - i; if (f > 1 - e && i < n - 1) w = sstep(1 - e, 1 + e, f); else if (f < e && i > 0) { i--; w = sstep(1 - e, 1 + e, f + 1); } const u = clamp(q - Math.floor(q), 0, 1), b = q <= 0 || q >= n ? 0 : 1 - Math.pow(Math.abs(2 * u - 1), 2.6); return [i, w, b]; };
@@ -627,14 +641,14 @@ function macroOf(p) {
   };
   // passage: no ring may be narrower than the clear opening plus the wall
   const G = 240, need = p.mouthMin / 2 + p.wall, g = new Float32Array(G), mn = new Float64Array(G); let widened = 0;
-  for (let j = 0; j < G; j++) { let m = Infinity; for (let i = 0; i < 180; i++) { const th = i / 180 * TAU, R = raw(th, j / (G - 1)); m = Math.min(m, R * Math.hypot(Math.cos(th), Math.sin(th) * p.depthRatio)); } mn[j] = m; g[j] = Math.max(1, need / m); }
+  for (let j = 0; j < G; j++) { let m = Infinity; const dy = dep(j / (G - 1)); for (let i = 0; i < 180; i++) { const th = i / 180 * TAU, R = raw(th, j / (G - 1)); m = Math.min(m, R * Math.hypot(Math.cos(th), Math.sin(th) * dy)); } mn[j] = m; g[j] = Math.max(1, need / m); }
   const wide = g.some(v => v > 1.0005), gs = wide ? smoothRows(g, G, 7) : null; if (wide) for (let j = 0; j < G; j++) widened = Math.max(widened, mn[j] * (gs[j] - 1));
   const gAt = t => { if (!gs) return 1; const f = clamp(t, 0, 1) * (G - 1), i = Math.min(G - 2, Math.floor(f)); return gs[i] + (gs[i + 1] - gs[i]) * (f - i); };
   // shaped rim: the edge dips below the full height, the dip runs out down the neck
   const level = rimLevel(p), RF = (RIMS[p.rimShape] || RIMS.level)[1], D = level ? 0 : Math.min(H * 0.28, (RF ? Math.abs(p.rimMm) : 0) + Math.abs(p.rimSlant || 0)), rs = D ? D / ((RF ? Math.abs(p.rimMm) : 0) + Math.abs(p.rimSlant || 0)) : 0, tR = 1 - clamp(3.2 * D / H, 0.16, 0.9), rd = p.rimDir * Math.PI / 180, rN = Math.max(1, Math.round(p.rimN));
   const rimUp = a => RF ? RF(a - rd + (p.uneven > 0 ? CH.warp(a - rd) : 0), rN, p.seed * 7 + 3) : 1, rimDip = a => rs * ((RF ? Math.abs(p.rimMm) * (1 - rimUp(a)) : 0) + Math.abs(p.rimSlant || 0) * (0.5 - 0.5 * Math.cos(a - rd))), rimW = t => { const u = clamp((t - tR) / (1 - tR), 0, 1); return u * u * (1.5 - 0.5 * u); };
   const flare = (a, t) => { if (!RF || !p.rimFlare) return 0; const u = clamp((t - Math.min(tR, 0.8)) / (1 - Math.min(tR, 0.8)), 0, 1); return p.rimFlare * u * u * (rimUp(a) - 0.35); };
-  const at = (th, t) => { const R = raw(th, t) * gAt(t) + flare(th - tw * t, t); return [R * Math.cos(th), R * Math.sin(th) * p.depthRatio, level ? 0 : -rimDip(th) * rimW(t)]; };
+  const at = (th, t) => { const R = raw(th, t) * gAt(t) + flare(th - tw * t, t); return [R * Math.cos(th), R * Math.sin(th) * dep(t), level ? 0 : -rimDip(th) * rimW(t)]; };
   // chance may not topple the vase: when its weight drifts off the foot, the body leans back over it
   if (far) { // wild bodies are weighed properly, wall and water, until both stand over the foot
     const J = 120, E = 48; let fr = Infinity; for (let i = 0; i < E; i++) { const q = at((i + 0.5) / E * TAU, 0); fr = Math.min(fr, Math.hypot(q[0], q[1])); }
@@ -688,9 +702,9 @@ const SKINS = {
   scales: { label: 'Fish scales', g: 18, mm: 2.6 }, petals: { label: 'Lotus petals', g: 34, mm: 4 }, sea: { label: 'Carved sea waves', g: 24, mm: 1.8 }, weave: { label: 'Basket weave', g: 12, mm: 2.4 }, cord: { label: 'Cord marks', g: 6, mm: 1.6 },
   hobnail: { label: 'Hobnails in rows', g: 13, mm: 4 }, comb6: { label: 'Honeycomb', g: 15, mm: 2.4 }, beads: { label: 'Packed beads', g: 8, mm: 2.4 }, spikes: { label: 'Packed spikes', g: 12, mm: 6 }, thorns: { label: 'Scattered thorns', g: 24, mm: 8 },
   crackle: { label: 'Dry earth', g: 20, mm: 2.2 }, net: { label: 'Net of veins', g: 16, mm: 1.8 }, coral: { label: 'Brain coral', g: 11, mm: 3 }, bark: { label: 'Tree bark', g: 11, mm: 4 }, wood: { label: 'Weathered wood', g: 5, mm: 1.6 },
-  rock: { label: "Scholar's rock", g: 34, mm: 10 }, terraces: { label: 'Terraces', g: 46, mm: 12 }, cloth: { label: 'Falling cloth', g: 26, mm: 7 }, wrinkles: { label: 'Wrinkled skin', g: 10, mm: 2.2 }, drips: { label: 'Running drips', g: 16, mm: 3 }, pores: { label: 'Volcanic pores', g: 7, mm: 1.6 },
+  taihu: { label: "Scholar's rock", g: 74, mm: 24 }, rock: { label: 'Crumpled rock', g: 34, mm: 10 }, cong: { label: 'Cong bars', g: 24, mm: 3 }, terraces: { label: 'Terraces', g: 46, mm: 12 }, cloth: { label: 'Falling cloth', g: 26, mm: 7 }, wrinkles: { label: 'Wrinkled skin', g: 10, mm: 2.2 }, drips: { label: 'Running drips', g: 16, mm: 3 }, pores: { label: 'Volcanic pores', g: 7, mm: 1.6 },
 };
-const SCAT = ['chisel', 'beads', 'spikes', 'thorns', 'crackle', 'net', 'pores'];
+const SCAT = ['chisel', 'beads', 'spikes', 'thorns', 'crackle', 'net', 'pores', 'taihu'];
 function skinFn(p, B, q, salt) {
   const T = p[q]; if (!skinOn(p, q) || !SKINS[T]) return null;
   const g = Math.max(1.5, p[q + 'gap']), mm = p[q + 'mm'], ed = clamp(p[q + 'edge'], 0, 1), st = clamp(p[q + 'stretch'], 0.3, 4), vr = clamp(p[q + 'var'], 0, 1), seed = (p.seed || 1) * 3 + salt, o = [0, 0, 0];
@@ -720,13 +734,20 @@ function skinFn(p, B, q, salt) {
   else if (T === 'bark') f = (x, y, z) => { const sz = 5 * st, wx = x + g * 0.7 * vnoise(x / g / 1.6, y / g / 1.6, z / g / 2, seed + 7), wy = y + g * 0.7 * vnoise(x / g / 1.6, y / g / 1.6, z / g / 2, seed + 8), a = Math.abs(vnoise(wx / g / 1.25, wy / g / 1.25, z / g / sz, seed)), b = Math.abs(vnoise(wx / g * 1.7, wy / g * 1.7, z / g / sz * 1.9, seed + 2)), c = Math.exp(-((a / (0.1 + 0.16 * (1 - ed))) ** 2)), cr = Math.exp(-((vnoise(wx / g / 1.4, wy / g / 1.4, z / g * 0.75, seed + 5) / 0.07) ** 2)); return mm * (0.45 - c * 1.05 - 0.3 * Math.exp(-((b / 0.13) ** 2)) - 0.28 * vr * cr + 0.16 * vnoise(x / g * 2.2, y / g * 2.2, z / g / 1.6, seed + 4) + 0.05 * vnoise(x / 1.7, y / 1.7, z / 4, seed + 6)); };
   else if (T === 'wood') f = (x, y, z) => { const L = g * 9 * st, v = 5.2 * vnoise(x / g / 7, y / g / 7, z / L / 1.6, seed) + 1.2 * vr * vnoise(x / g / 2.4, y / g / 2.4, z / L, seed + 1), c = Math.abs(2 * frac(v * 1.9) - 1), pr = 0.55 + 0.45 * vnoise(x / g / 3, y / g / 3, z / L, seed + 2), k = Math.abs(vnoise(x / g * 1.9, y / g * 1.9, z / L * 0.9, seed + 3)); return -mm * (Math.pow(1 - c, 1.6 + 2 * ed) * (0.6 + 0.5 * pr) + 0.5 * vr * Math.exp(-((k / 0.06) ** 2))) + mm * 0.4; };
   else if (T === 'rock') f = (x, y, z) => { const e = 1 / g, wx = x + g * 0.6 * vnoise(x * e, y * e, z * e, seed + 1), wy = y + g * 0.6 * vnoise(x * e, y * e, z * e, seed + 2), wz = (z + g * 0.6 * vnoise(x * e, y * e, z * e, seed + 3)) / st, n1 = vnoise(wx * e * 1.05, wy * e * 1.05, wz * e * 1.05, seed), n2 = vnoise(wx * e * 2.3, wy * e * 2.3, wz * e * 2.3, seed + 4), n3 = vnoise(wx * e * 5.1, wy * e * 5.1, wz * e * 5.1, seed + 5), R = v => 1 - Math.abs(v) * (1.7 + ed), r1 = R(n1); return mm * (0.62 * r1 * r1 * Math.sign(r1) + 0.3 * R(n2) * (0.35 + 0.65 * clamp(r1, 0, 1)) + 0.1 * vr * R(n3) - 0.45 - 0.55 * sstep(0.22, 0.5, n1)); };
+  else if (T === 'taihu') { const S2 = scatterC(B, g * 0.36, seed + 9, 1 / st), o2 = [0, 0, 0]; // a few large hollows worn by water, smaller ones between them, calm ridges left standing
+    f = (x, y, z) => { const e = 1 / g, j = g * (0.16 + 0.24 * vr), q1 = e * 0.85, wx = x + j * vnoise(x * q1, y * q1, z * q1, seed + 1), wy = y + j * vnoise(x * q1, y * q1, z * q1, seed + 2), wz = z + j * vnoise(x * q1, y * q1, z * q1, seed + 3);
+      S.q(wx, wy, wz, o); const k = rnd(S, o[2], 0), R = g * (0.36 + 0.26 * k), bd = 2 * o[0] / (o[0] + o[1]), u = Math.max(o[0] / R, 1.02 * bd), big = k < 0.12 ? 0 : sstep(1, 0.5 - 0.25 * (1 - ed), u) * (0.6 + 0.4 * k) * (1 - 0.12 * Math.min(1, u * u)), lip = Math.exp(-(((u - 1.1) / 0.17) ** 2)) * (k < 0.12 ? 0 : 1) * sstep(1, 0.8, bd);
+      S2.q(wx, wy, wz, o2); const k2 = frac(S2.I[Math.max(0, o2[2])] * 7919), u2 = Math.max(o2[0] / (g * 0.36 * (0.34 + 0.3 * k2)), 1.02 * 2 * o2[0] / (o2[0] + o2[1])), sm = k2 < 0.55 || u2 >= 1 ? 0 : (0.5 + 0.5 * Math.cos(Math.PI * u2)) * (1 - big) * k2, sw = vnoise(x * e * 1.2, y * e * 1.2, z * e * 0.75, seed + 6), rg = 1 - Math.abs(vnoise(wx * e * 1.9, wy * e * 1.9, wz * e * 1.1, seed + 7)) * 2.2;
+      return mm * (0.2 * sw + 0.12 * rg * (1 - big) + 0.13 * lip - 1.1 * big - 0.26 * sm + 0.035 * vnoise(wx * e * 7, wy * e * 7, wz * e * 4, seed + 8)); }; }
+  else if (T === 'cong') { const wd = 0.9 + 2.2 * (1 - ed); // stepped bars folded round the four corners, a plain channel down the middle of each side
+    f = (x, y, z, a) => { const u = Math.abs(Math.tan(clamp(mod(a, Math.PI / 2) - Math.PI / 4, -0.7854, 0.7854))), half = B.W * 0.886, d = (u - 0.36) * half, side = sstep(-wd / 2, wd / 2, d); if (side <= 0) return 0; const lo = p[q + 'lo'] * p.height, hi = p[q + 'hi'] * p.height, n = Math.max(1, Math.round((hi - lo) / g)), h = (hi - lo) / n, v = z - lo; if (v < 0 || v > h * n) return 0; const w = v - Math.floor(v / h) * h, bar = (c, b) => sstep(b / 2 + wd / 2, b / 2 - wd / 2, Math.abs(w - c)); return mm * side * Math.max(bar(h * 0.36, h * 0.42), 0.72 * bar(h * 0.8, h * 0.14)); }; }
   else if (T === 'terraces') { const lv = 3 + Math.round(4 * vr); f = (x, y, z) => { const e = 1 / g, v = (fbm(x * e, y * e, z * e / st, seed) * 1.35 + 0.5) * lv, k = Math.floor(v), w = 0.04 + 0.4 * (1 - ed); return mm * ((k + sstep(0.5 - w / 2, 0.5 + w / 2, v - k)) / lv - 0.5) + 0.025 * mm * vnoise(x / 3, y / 3, z / 3, seed + 6); }; }
   else if (T === 'cloth') { const n = around(g); f = (x, y, z, a, s) => { const h = clamp(s / B.Lt, 0, 1), w = vr * 1.5 * vnoise(Math.cos(a) * 1.7, Math.sin(a) * 1.7, h * 2.6 / st, seed) + vr * 0.5 * vnoise(Math.cos(a) * 5, Math.sin(a) * 5, h * 5 / st, seed + 1), v = a / TAU * n + w, c = 0.5 + 0.5 * Math.cos(TAU * v), i = Math.round(v), m = 0.55 + 0.45 * hf(hash4(mod(i, n), 0, 0, seed)), fall = 1.1 - 0.75 * h; return mm * fall * (m * Math.pow(c, 0.9 + 1.8 * ed) - 0.35 + 0.16 * vnoise(x / g / 1.2, y / g / 1.2, z / g / 5, seed + 3)); }; }
   else if (T === 'wrinkles') f = (x, y, z) => { const sz = 2.4 * st, wz = z + g * 1.3 * vnoise(x / g / 3, y / g / 3, z / g / 3, seed + 4), a = Math.abs(vnoise(x / g / sz, y / g / sz, wz / g * 1.1, seed)), b = Math.abs(vnoise(x / g / sz * 2.3, y / g / sz * 2.3, wz / g * 2.4, seed + 1)); return mm * (0.4 - 1.05 * Math.exp(-((a / (0.1 + 0.2 * (1 - ed))) ** 2)) - 0.35 * vr * Math.exp(-((b / 0.15) ** 2)) + 0.1 * vnoise(x / 2.4, y / 2.4, z / 2.4, seed + 2)); };
   else if (T === 'drips') { const lay = [0, 1, 2].map(e => around(g * (1 + 0.55 * e))), top = p[q + 'hi'] >= 1 ? 1 : p[q + 'hi']; f = (x, y, z, a, s) => { const h = clamp(s / B.Lt, 0, 1); let b = 0; for (let e = 0; e < 3; e++) { const n = lay[e], u0 = a / TAU * n + e * 0.37 + 0.12 * Math.sin(s / g / 3 + e), i = Math.floor(u0), id = mod(i, n), H1 = hf(hash4(id, e, 1, seed)), H2 = hf(hash4(id, e, 2, seed)), u = Math.abs(2 * (u0 - i) - 1), end = top - (0.12 + (0.25 + 0.5 * vr) * H1 * H1 * 1.4 + 0.12 * H2) * st, dz = (h - end) * B.Lt / g, bead = Math.exp(-(((dz - 0.35) / 0.5) ** 2)), wd = 0.58 + 0.22 * bead + 0.35 * sstep(0.02, 0.35, (h - end) / Math.max(0.05, top - end)), c = u / wd; if (dz < -0.2 || c >= 1) continue; const cap = dz < 0.3 ? Math.sqrt(Math.max(0, 1 - ((0.3 - dz) / 0.5) ** 2 - 0)) : 1; b = Math.max(b, Math.pow(1 - c * c, 0.6) * cap * (0.6 + 0.55 * bead)); } const film = sstep(top - 0.13 * st, top - 0.02, h + 0.05 * vnoise(Math.cos(a) * 3, Math.sin(a) * 3, 1, seed)); return mm * Math.max(b, film * 0.75); }; }
   else if (T === 'pores') f = (x, y, z) => { S.q(x, y, z, o); if (rnd(S, o[2], 1) < vr * 0.4) return 0; const k = 0.5 + 0.9 * rnd(S, o[2], 0), u = o[0] / (g * 0.34 * k); return u > 2.2 ? 0 : mm * k * (-Math.exp(-Math.pow(u, 2 + 2 * ed) * 1.6) + 0.22 * Math.exp(-((u - 1.25) ** 2) * 9)); };
   if (!f) return null;
-  const lo = p[q + 'lo'], hi = Math.max(lo + 0.02, p[q + 'hi']), fd = Math.max(0.01, p[q + 'fade']), pa = clamp(p[q + 'patch'] || 0, 0, 1), arc = p[q + 'arc'] == null ? 360 : p[q + 'arc'], ad = (p[q + 'dir'] || 0) * Math.PI / 180, aw = arc / 2 * Math.PI / 180, ps = Math.max(g * 2.2, p.width * 0.16), whole = lo <= 0 && hi >= 1 && !pa && arc >= 360, dr = T === 'drips';
+  const lo = p[q + 'lo'], hi = Math.max(lo + 0.02, p[q + 'hi']), fd = Math.max(0.01, p[q + 'fade']), pa = clamp(p[q + 'patch'] || 0, 0, 1), arc = p[q + 'arc'] == null ? 360 : p[q + 'arc'], ad = (p[q + 'dir'] || 0) * Math.PI / 180, aw = arc / 2 * Math.PI / 180, ps = Math.max(g * 2.2, p.width * 0.16), whole = T === 'cong' || lo <= 0 && hi >= 1 && !pa && arc >= 360, dr = T === 'drips';
   if (whole) return f;
   return (x, y, z, a, s, th) => { const h = z / p.height; let w = (lo <= 0 ? 1 : sstep(lo - fd, lo + fd, h)) * (hi >= 1 || dr ? 1 : 1 - sstep(hi - fd, hi + fd, h)); if (dr && hi < 1 && h > hi) w = 0; if (arc < 360 && w) w *= 1 - sstep(aw - 0.05 - fd * 2, aw + 0.05 + fd * 2, Math.abs(wrapPi(th - ad))); if (pa && w) w *= sstep(0, 0.22 + fd, fbm(x / ps, y / ps, z / ps, seed + 40) + 0.62 - 1.05 * pa); return w > 0.002 ? w * f(x, y, z, a, s, th) : 0; };
 }
@@ -744,12 +765,13 @@ function buildRich(p0, NC, NR) {
   }
   const f = { p, rich: true, NC, NR, H, k: 1, ts, rho, phi, cx, cy, z, zo, Wh: p.width / 2 }, F = normals3(f), rho0 = rho.slice(), zo0 = zo.slice();
   // skins: moved along the wall's own direction, in the plane of the ring's radius
+  const deepK = p.k1 === 'taihu' || p.k2 === 'taihu'; // deep hollows sink straight in, so that rings never cross
   const K1 = skinFn(p, B, 'k1', 1), K2 = skinFn(p, B, 'k2', 2), gr = p.grain || 0, gg = Math.max(0.6, p.grainGap), zc = Math.max(3, p.rimClean * H), fc = Math.max(3, p.footClean * H), step = B.Lt / (NR - 1), rowFade = new Float64Array(NR);
   for (let j = 0; j < NR; j++) rowFade[j] = sstep(0.4, fc, j * step) * sstep(0.4, zc, (NR - 1 - j) * step);
   if (K1 || K2 || gr) for (let j = 0; j < NR; j++) { const w = rowFade[j]; if (w < 0.002) continue; const s = j * step, tw = B.tw * ts[j]; for (let i = 0; i < NC; i++) {
     const id = j * NC + i, ca = Math.cos(phi[id]), sa = Math.sin(phi[id]), x = cx[j] + rho[id] * ca, y = cy[j] + rho[id] * sa, zz = z[j] + zo[id], a = th[i] - tw; let d = 0;
     if (K1) d += K1(x, y, zz, a, s, phi[id]); if (K2) d += K2(x, y, zz, a, s, phi[id]); if (gr) d += gr * (0.65 * vnoise(x / gg, y / gg, zz / gg, 77) + 0.35 * vnoise(x / gg * 2.3, y / gg * 2.3, zz / gg * 2.3, 78)); if (!d) continue; d *= w;
-    const nr = F.N[id * 3] * ca + F.N[id * 3 + 1] * sa, nz = F.N[id * 3 + 2], q = Math.max(0.4, nr * nr + nz * nz); rho[id] += d * Math.max(0.12, nr) / q; zo[id] += d * nz / q;
+    const nr = F.N[id * 3] * ca + F.N[id * 3 + 1] * sa, nz = F.N[id * 3 + 2], q = Math.max(0.4, nr * nr + nz * nz); rho[id] += d * Math.max(0.12, nr) / q; zo[id] += d * nz / q * (deepK ? 0.25 : 1);
   } }
   if (touchesOf(p).length) touchForm(f, F, step);
   // the passage stays open under any skin or touch, and nothing drops below the foot
@@ -847,8 +869,9 @@ function touchForm(f, F, step) { // here the form is still in fired mm
 function makeProfile(p) {
   const sp0 = spline(p.profile), cr0 = clamp(p.crisp || 0, 0, 1), n = p.profile.length - 1, line = t => { let s = 0; for (let e = -4; e <= 4; e++) { const u = clamp(t + e * 0.0035 * (1.3 - cr0), 0, 1) * n, i = Math.min(n - 1, Math.floor(u)); s += (p.profile[i] + (p.profile[i + 1] - p.profile[i]) * (u - i)) / 9; } return s; }, sp = cr0 ? t => sp0(t) + (line(t) - sp0(t)) * cr0 : sp0;
   const footF = t => 1 - p.foot * (1 - sstep(0, 0.1, t));
-  const prof = t => Math.max(0.04, sp(t)) * footF(t);
-  let mx = 0; for (let i = 0; i <= 400; i++) mx = Math.max(mx, prof(i / 400));
+  const ol = outlined(p) ? drawnCurve(p.outline) : null, was = ol && p.outBase && p.outBase.some((v, i) => v !== p.profile[i]) ? spline(p.outBase) : null;
+  const prof = ol ? t => ol(t) * footF(t) * (was ? clamp(Math.max(0.04, sp(t)) / Math.max(0.04, was(t)), 0.2, 5) : 1) : t => Math.max(0.04, sp(t)) * footF(t);
+  let mx = 0; for (let i = 0; i <= 400; i++) mx = Math.max(mx, prof(i / 400)); if (ol) for (let i = 0; i <= 4000; i++) mx = Math.max(mx, prof(i / 4000));
   return t => prof(t) / mx;
 }
 function smoothRows(g, n, r) { // dilate then blur a per-row factor so any widening is gentle and fair
@@ -1315,7 +1338,7 @@ function vary(parent, opt) {
   p.variation = { code, series: opt.series, index: opt.index, strength: opt.strength, vary: vs, parent: opt.baseName || parent.name };
   return p;
 }
-return { isRich, RICH_DEFAULTS, RICH_KEYS, SECTIONS, RIMS, SKINS, TOUCH, STAMPS, touchesOf, surfAt, normals3, cavity, gridFor, RES2, macroOf, checkVolume: volume, DEFAULTS, KN, markGeom, TREATMENTS, irregularOn, vary, makeProfile, buildForm, analyze, formMesh, firedMesh, moldPieces, moldInfo, seamLines, stats, volume, stl, checkClosed, rng, clamp };
+return { drawnCurve, isRich, RICH_DEFAULTS, RICH_KEYS, SECTIONS, RIMS, SKINS, TOUCH, STAMPS, touchesOf, surfAt, normals3, cavity, gridFor, RES2, macroOf, checkVolume: volume, DEFAULTS, KN, markGeom, TREATMENTS, irregularOn, vary, makeProfile, buildForm, analyze, formMesh, firedMesh, moldPieces, moldInfo, seamLines, stats, volume, stl, checkClosed, rng, clamp };
 })();
 
 
@@ -1389,6 +1412,24 @@ const PRESETS = {
   },
 };
 // ---------- Vasa 2 starting forms ----------
+// a silhouette in fired mm: [height, radius, 1 = corner] from the foot to the mouth
+const drawn = (pts, more = {}) => {
+  const H = pts[pts.length - 1][0], q = (v, d) => +v.toFixed(d), top = Math.max(...pts.map(e => e[1])), outline = pts.map(e => [q(e[0] / H, 5), q(e[1] / top, 5), ...(e[2] ? [1] : [])]), at = VC.drawnCurve(outline), base = Array.from({ length: 13 }, (_, i) => q(at(i / 12), 3));
+  return { height: H, width: 2 * top, foot: 0, outline, outBase: base, profile: base.slice(), ...more };
+};
+// moon flask: a disc standing on its edge, flat in front and behind, with a small foot and neck
+const moonFlask = () => {
+  const H = 330, R = 122, zc = 134, D = 62, W = [], Q = [], soft = (a, b, k) => (a + b + Math.hypot(a - b, k)) / 2;
+  for (let i = 0; i <= 80; i++) { const z = H * i / 80, v = Math.min(1, Math.abs(z - zc) / R), c = R * Math.sqrt(1 - v * v), d = D * Math.pow(1 - Math.pow(v, 3), 1 / 3), up = z > zc, w0 = up ? 31 + 5 * Math.pow(Math.max(0, (z - 285) / 45), 2) : 52 + 5 * Math.max(0, 1 - z / 14), d0 = up ? w0 : 37 + 5 * Math.max(0, 1 - z / 14), w = soft(c, w0, 7), t = soft(d, d0, 7); W.push([z, +w.toFixed(2)]); Q.push([+(i / 80).toFixed(4), +(t / w).toFixed(4)]); }
+  return drawn(W, { depths: Q, secFoot: 'cushion', secBody: 'cushion', secMouth: 'round', secSoft: 0, secHigh: .72, rimClean: .02, seed: 12 });
+};
+Object.assign(PRESETS.Classic, {
+  'Meiping': drawn([[0, 62, 1], [6, 63], [22, 60], [52, 57.5], [90, 59], [130, 66], [170, 77], [210, 89], [245, 97], [270, 99], [292, 95], [309, 84], [320, 67], [326, 48], [329, 35], [333, 29.5], [340, 29], [345, 31.5], [349, 35.5], [354, 36], [357, 33.5, 1]], { seed: 3 }),
+  'Phoenix-tail zun': drawn([[0, 78, 1], [7, 78], [20, 72], [48, 63], [84, 60], [120, 67], [156, 84], [188, 100], [212, 106], [234, 101], [252, 84], [266, 66], [284, 56], [312, 53], [346, 56], [380, 64], [410, 77], [434, 94], [448, 108], [454, 111], [457, 109, 1]], { seed: 9 }),
+  'Gu beaker': drawn([[0, 68, 1], [7, 68, 1], [10, 65], [26, 53], [54, 41], [90, 33.5], [134, 30], [163, 29.5, 1], [165, 37, 1], [168, 38.5], [184, 40], [200, 38.5], [203, 37, 1], [205, 29.5, 1], [232, 30], [272, 33.5], [312, 41], [346, 54], [372, 72], [388, 91], [394, 101], [397, 104], [400, 103, 1]], { seed: 10, rimClean: .02 }),
+  'Moon flask': moonFlask(),
+  'Cong': drawn([[0, 45, 1], [9, 45, 1], [13, 72.5, 1], [15, 74, 1], [278, 74, 1], [280, 72.5, 1], [283, 43, 1], [301, 43, 1], [303, 41.5, 1]], { secFoot: 'round', secBody: 'square', secMouth: 'round', secSoft: .05, secCut: [.036, .93], k1: 'cong', k1gap: 26, k1mm: 4, k1edge: .75, k1lo: .058, k1hi: .912, k1var: 0, rimClean: .01, footClean: .01, seed: 13 }),
+});
 Object.assign(PRESETS, {
   'Off balance': {
     'Slumped jar': { height: 290, width: 215, profile: [.66, .84, .95, 1, 1, .97, .9, .8, .68, .57, .51, .5, .55], odd: .85, luck: 23, grain: .08, seed: 31 },
@@ -1424,26 +1465,26 @@ Object.assign(PRESETS, {
     'Angular jar': { height: 280, width: 220, profile: [.5, .58, .66, .74, .82, .9, 1, .84, .68, .52, .36, .36, .44], crisp: 1, seed: 55 },
   },
   'Skins': {
-    'Lotus armour': { height: 310, width: 200, profile: [.56, .74, .88, .97, 1, .98, .92, .83, .72, .62, .56, .54, .57], k1: 'petals', k1gap: 38, k1mm: 4.5, k1hi: .8, grain: .05, seed: 61 },
-    'Carp': { height: 360, width: 170, profile: [.55, .7, .84, .94, 1, .99, .92, .8, .66, .54, .47, .47, .53], k1: 'scales', k1gap: 17, k1mm: 2.4, twist: 40, seed: 62 },
-    "Scholar's rock": { height: 340, width: 200, profile: [.7, .82, .92, .98, 1, .97, .9, .82, .73, .64, .58, .54, .54], k1: 'rock', k1gap: 40, k1mm: 13, k1edge: .35, secBody: 'pebble', grain: .25, grainGap: 2, seed: 63 },
+    'Lotus armour': drawn([[0, 52, 1], [7, 54], [30, 74], [75, 94], [120, 100], [165, 97], [205, 86], [235, 72], [252, 66], [268, 67], [290, 78], [305, 92], [310, 96, 1]], { k1: 'petals', k1gap: 38, k1mm: 4.5, k1hi: .8, grain: .05, seed: 61, rimShape: 'petals', rimN: 8, rimMm: 14 }),
+    'Carp': drawn([[0, 40, 1], [8, 41], [40, 58], [90, 76], [140, 84], [190, 80], [235, 64], [272, 46], [298, 38], [322, 42], [350, 60], [372, 80], [380, 86, 1]], { k1: 'scales', k1gap: 17, k1mm: 2.4, twist: 40, seed: 62, depthRatio: .86, rimShape: 'wave', rimN: 2, rimMm: 26 }),
+    "Scholar's rock": { height: 380, width: 215, profile: [.84, .8, .74, .76, .88, 1, 1, .9, .84, .9, .86, .7, .56], secFoot: 'pebble', secBody: 'pebble', secMouth: 'pebble', odd: .5, wander: .7, swells: 2, swellMm: 22, luck: 33, k1: 'taihu', k1gap: 80, k1mm: 32, k1edge: .6, k1stretch: 1.25, k1var: .6, grain: .2, grainGap: 2, rimShape: 'torn', rimN: 4, rimMm: 22, rimClean: .02, footClean: .03, seed: 3 },
     'Pine bark': { height: 360, width: 160, profile: [.92, .92, .94, .97, 1, 1, .98, .94, .88, .8, .72, .68, .7], k1: 'bark', k1gap: 12, k1mm: 5, rimShape: 'torn', rimN: 9, rimMm: 14, secBody: 'pebble', secFoot: 'pebble', seed: 64 },
-    'Brain coral': { height: 250, width: 230, profile: [.55, .8, .94, 1, 1, .97, .9, .78, .62, .48, .42, .42, .46], k1: 'coral', k1gap: 11, k1mm: 4, k1edge: .7, seed: 65 },
+    'Brain coral': drawn([[0, 58, 1], [6, 62], [36, 94], [76, 112], [116, 115], [150, 106], [178, 86], [192, 71], [197, 66, 1]], { k1: 'coral', k1gap: 11, k1mm: 4, k1edge: .7, seed: 65 }),
     'Falling cloth': { height: 360, width: 200, profile: [1, .98, .93, .88, .82, .76, .7, .64, .58, .52, .48, .48, .54], k1: 'cloth', k1gap: 30, k1mm: 11, seed: 66 },
-    'Dry riverbed': { height: 270, width: 220, profile: [.6, .8, .93, 1, 1, .97, .9, .8, .68, .57, .51, .5, .53], k1: 'crackle', k1gap: 24, k1mm: 2.6, k1var: .6, grain: .15, seed: 67 },
-    'Durian': { height: 290, width: 200, profile: [.55, .78, .93, 1, 1, .95, .86, .74, .6, .47, .41, .41, .45], k1: 'spikes', k1gap: 14, k1mm: 8, k1hi: .78, k1fade: .1, seed: 68 },
-    'Running glaze': { height: 330, width: 180, profile: [.6, .78, .92, 1, .98, .9, .78, .66, .56, .5, .47, .48, .54], k1: 'drips', k1gap: 18, k1mm: 3.4, k2: 'throwing', k2gap: 7, k2mm: .5, k2hi: .7, seed: 69 },
+    'Dry riverbed': drawn([[0, 66, 1], [6, 69], [50, 90], [110, 106], [160, 111], [196, 104], [215, 86], [222, 72, 1], [225, 70], [252, 74], [258, 74, 1]], { k1: 'crackle', k1gap: 24, k1mm: 2.6, k1var: .6, grain: .15, seed: 67 }),
+    'Durian': drawn([[0, 46, 1], [6, 50], [36, 82], [80, 99], [130, 100], [178, 84], [208, 60], [220, 44], [228, 36], [246, 34], [264, 40], [272, 47, 1]], { k1: 'spikes', k1gap: 14, k1mm: 8, k1hi: .78, k1fade: .1, seed: 68 }),
+    'Running glaze': drawn([[0, 56, 1], [6, 57], [40, 74], [95, 92], [150, 99], [195, 96], [226, 82], [242, 66], [250, 60], [256, 60], [260, 66, 1], [265, 71], [274, 73], [283, 70], [287, 64, 1]], { k1: 'drips', k1gap: 18, k1mm: 3.4, k2: 'throwing', k2gap: 7, k2mm: .5, k2hi: .7, seed: 69 }),
     'Fisherman basket': { height: 280, width: 210, profile: [.72, .86, .96, 1, 1, .95, .86, .75, .66, .62, .64, .72, .82], k1: 'weave', k1gap: 12, k1mm: 2.8, seed: 70 },
     'Driftwood grain': { height: 400, width: 150, profile: [.8, .78, .8, .86, .94, 1, 1, .94, .84, .74, .68, .68, .72], k1: 'wood', k1gap: 6, k1mm: 2, sway: .16, twist: 50, secBody: 'pebble', seed: 71 },
-    'Night sea': { height: 300, width: 210, profile: [.6, .78, .91, .98, 1, .98, .9, .78, .64, .52, .46, .46, .5], k1: 'sea', k1gap: 28, k1mm: 1.8, k1hi: .5, k1fade: .02, k2: 'pores', k2gap: 9, k2mm: .9, k2lo: .5, k2fade: .02, seed: 72 },
-    'Chiselled stone': { height: 300, width: 190, profile: [.78, .88, .96, 1, 1, .97, .91, .82, .72, .62, .55, .53, .57], k1: 'chisel', k1gap: 20, k1mm: 4, k1edge: .8, grain: .08, seed: 73 },
-    'Moss and bone': { height: 330, width: 180, profile: [.62, .8, .94, 1, .97, .88, .76, .65, .56, .5, .47, .48, .54], k1: 'beads', k1gap: 5, k1mm: 1.8, k1patch: .5, k1var: .8, seed: 74 },
+    'Night sea': drawn([[0, 48, 1], [6, 50], [28, 78], [66, 102], [108, 111], [150, 103], [184, 78], [206, 49], [222, 36], [250, 31], [300, 30], [345, 31], [360, 32, 1]], { k1: 'sea', k1gap: 28, k1mm: 1.8, k1hi: .5, k1fade: .02, k2: 'pores', k2gap: 9, k2mm: .9, k2lo: .5, k2fade: .02, seed: 72 }),
+    'Chiselled stone': drawn([[0, 74, 1], [4, 78], [60, 90], [140, 94], [210, 86], [262, 70], [292, 56], [300, 52, 1]], { k1: 'chisel', k1gap: 20, k1mm: 4, k1edge: .8, grain: .08, seed: 73, rimSlant: 34, rimDir: 40 }),
+    'Moss and bone': drawn([[0, 70, 1], [10, 74], [34, 74], [66, 62], [110, 49], [165, 43], [215, 45], [255, 56], [288, 70], [316, 74], [336, 66], [348, 52], [352, 46, 1]], { k1: 'beads', k1gap: 5, k1mm: 1.8, k1patch: .5, k1var: .8, seed: 74, odd: .55, wander: .4, luck: 14 }),
   },
   'Worked by hand': {
-    'Thumb-pressed': { height: 270, width: 200, profile: [.65, .82, .94, 1, 1, .95, .87, .77, .66, .57, .52, .52, .57], touches: Array.from({ length: 11 }, (_, i) => ({ t: 'press', pts: [[i * 137.5 % 360, .22 + .5 * ((i * .618) % 1)]], r: 27 - i % 3 * 4, m: 13, a: 0 })), k1: 'throwing', k1gap: 6, k1mm: .6, seed: 81 },
-    'One long gouge': { height: 340, width: 180, profile: [.62, .8, .94, 1, .98, .9, .78, .66, .56, .5, .47, .48, .54], touches: [{ t: 'gouge', pts: Array.from({ length: 24 }, (_, i) => [-60 + i * 16, .1 + i * .032]), r: 11, m: 8, a: 0 }], grain: .06, seed: 82 },
-    'Coiled': { height: 300, width: 200, profile: [.65, .82, .94, 1, 1, .95, .86, .75, .64, .56, .52, .53, .58], touches: Array.from({ length: 4 }, (_, e) => ({ t: 'coil', pts: Array.from({ length: 38 }, (_, i) => [e * 90 + i * 11, .12 + e * .03 + i * .0165 + .02 * Math.sin(i * .5 + e)]), r: 5, m: 6, a: 0 })), seed: 83 },
-    'Paddled': { height: 280, width: 210, profile: [.7, .86, .96, 1, 1, .96, .89, .8, .69, .59, .53, .52, .56], touches: [[20, .35, 52], [95, .4, 56], [165, .32, 50], [240, .42, 58], [310, .36, 50], [60, .66, 34], [200, .68, 36]].map(([a, h, r]) => ({ t: 'flat', pts: [[a, h]], r, m: 13, a: 0 })), k1: 'cord', k1gap: 5, k1mm: .8, k1hi: .75, seed: 84 },
+    'Thumb-pressed': drawn([[0, 70, 1], [8, 73], [50, 82], [110, 90], [170, 95], [215, 97], [244, 95], [254, 92, 1]], { touches: Array.from({ length: 11 }, (_, i) => ({ t: 'press', pts: [[i * 137.5 % 360, .22 + .5 * ((i * .618) % 1)]], r: 27 - i % 3 * 4, m: 13, a: 0 })), k1: 'throwing', k1gap: 6, k1mm: .6, seed: 81, rimShape: 'wave', rimN: 3, rimMm: 14, odd: .4, luck: 6 }),
+    'One long gouge': drawn([[0, 40, 1], [6, 42], [50, 66], [110, 83], [170, 89], [230, 84], [280, 68], [312, 50], [328, 38], [334, 32, 1]], { touches: [{ t: 'gouge', pts: Array.from({ length: 24 }, (_, i) => [-60 + i * 16, .1 + i * .032]), r: 11, m: 8, a: 0 }], grain: .06, seed: 82 }),
+    'Coiled': drawn([[0, 84, 1], [8, 88], [40, 97], [80, 98], [130, 86], [180, 66], [224, 48], [254, 38], [270, 35], [282, 40], [292, 52], [296, 56, 1]], { touches: Array.from({ length: 4 }, (_, e) => ({ t: 'coil', pts: Array.from({ length: 38 }, (_, i) => [e * 90 + i * 11, .12 + e * .03 + i * .0165 + .02 * Math.sin(i * .5 + e)]), r: 5, m: 6, a: 0 })), seed: 83 }),
+    'Paddled': drawn([[0, 74, 1], [6, 76], [50, 92], [110, 101], [165, 103], [205, 97], [226, 82], [233, 66, 1], [236, 62], [252, 61], [256, 62, 1], [258, 69, 1], [270, 70, 1], [272, 67, 1]], { touches: [[20, .35, 52], [95, .4, 56], [165, .32, 50], [240, .42, 58], [310, .36, 50], [60, .66, 34], [200, .68, 36]].map(([a, h, r]) => ({ t: 'flat', pts: [[a, h]], r, m: 13, a: 0 })), k1: 'cord', k1gap: 5, k1mm: .8, k1hi: .75, seed: 84 }),
   },
 });
 // ---------- a new vessel from nothing: silhouette, section, structure, rim and skin chosen so that they suit each other ----------
@@ -1452,12 +1493,18 @@ const OUTLINES = [
   ['shoulder vase', 340, 200, [.52, .56, .62, .69, .76, .84, .92, .98, 1, .92, .66, .46, .44]], ['trumpet', 360, 200, [.52, .5, .48, .48, .5, .54, .58, .63, .69, .76, .84, .92, 1]], ['gourd', 340, 200, [.58, .84, .99, 1, .88, .66, .5, .54, .64, .64, .54, .42, .38]], ['bell', 300, 200, [1, .98, .94, .89, .83, .77, .71, .65, .6, .56, .54, .56, .62]],
   ['spindle', 420, 150, [.5, .58, .68, .79, .89, .97, 1, .98, .9, .78, .66, .58, .58]], ['barrel', 280, 200, [.78, .87, .94, .98, 1, 1, 1, .98, .94, .87, .78, .72, .72]], ['hourglass', 360, 180, [1, .97, .88, .76, .65, .57, .54, .56, .62, .7, .78, .84, .88]], ['bud', 260, 170, [.5, .72, .88, .97, 1, .98, .92, .83, .72, .62, .54, .5, .5]], ['tulip', 330, 190, [.55, .56, .62, .73, .86, .96, 1, 1, .96, .9, .85, .84, .88]],
 ];
-const SKIN_WORD = { throwing: 'thrown', combed: 'combed', flutes: 'fluted', chisel: 'chiselled', scales: 'scaled', petals: 'lotus', sea: 'sea', weave: 'woven', cord: 'corded', hobnail: 'hobnail', comb6: 'honeycomb', beads: 'beaded', spikes: 'spiked', thorns: 'thorny', crackle: 'cracked', net: 'veined', coral: 'coral', bark: 'bark', wood: 'driftwood', rock: 'rock', terraces: 'terraced', cloth: 'draped', wrinkles: 'wrinkled', drips: 'dripping', pores: 'porous' };
+const SKIN_WORD = { throwing: 'thrown', combed: 'combed', flutes: 'fluted', chisel: 'chiselled', scales: 'scaled', petals: 'lotus', sea: 'sea', weave: 'woven', cord: 'corded', hobnail: 'hobnail', comb6: 'honeycomb', beads: 'beaded', spikes: 'spiked', thorns: 'thorny', crackle: 'cracked', net: 'veined', coral: 'coral', bark: 'bark', wood: 'driftwood', rock: 'rock', terraces: 'terraced', taihu: 'hollowed', cloth: 'draped', wrinkles: 'wrinkled', drips: 'dripping', pores: 'porous' };
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
 function invent(R = Math.random, wild = .6) { // wild: 0 even and calm, 1 far off balance, 1.7 feral
   const pick = a => a[Math.floor(R() * a.length)], u = (a, b) => a + R() * (b - a), r2 = v => +v.toFixed(2), o = pick(OUTLINES), f = {}, w = []; let pr = o[3].slice();
   if (R() < .3) { const b = pick(OUTLINES)[3], m = u(.25, .75); pr = pr.map((v, i) => v + (b[i] - v) * m); }
   const jit = pr.map(() => u(-.07, .07)); f.profile = pr.map((v, i) => r2(Math.min(1.1, Math.max(.3, v + (jit[Math.max(0, i - 1)] + 2 * jit[i] + jit[Math.min(12, i + 1)]) / 4)))); f.height = Math.round(o[1] * u(.8, 1.3)); f.width = Math.round(o[2] * u(.85, 1.2)); f.seed = 1 + Math.floor(R() * 98); f.lip = R() < .2 ? 3 : 0;
+  { const m = R(), t = f.profile, k = t[9]; // a mouth of its own, not always the same neck
+    if (m < .13) { t[10] = r2(k * .88); t[11] = r2(Math.max(.3, k * .7)); t[12] = r2(Math.max(.26, k * .5)); f.lip = 0; } // closes in, no neck
+    else if (m < .26) { t[10] = r2(k * .96); t[11] = r2(k * 1.12); t[12] = r2(Math.min(1.1, k * 1.45)); f.lip = 0; } // opens like a trumpet
+    else if (m < .38) { const c = Math.min(k, .62); t[10] = t[11] = r2(c); t[12] = r2(c * 1.02); f.lip = Math.round(u(4, 8)); } // a straight collar with a rolled edge
+    else if (m < .48) { t[9] = r2(t[8] * .98); t[10] = r2(t[8] * .97); t[11] = r2(t[8] * .97); t[12] = r2(t[8] * .98); f.lip = 0; } // wide open
+  }
   const deep = ['begonia', 'plum', 'mallow', 'lotus', 'twin', 'triple', 'cloud', 'star', 'sail'], calm = ['oval', 'leaf', 'drop', 'bean', 'triangle', 'square', 'pentagon', 'hexagon', 'octagon', 'pebble', 'pebble'], way = R(); let body = 'round';
   if (R() < .62) { body = pick(R() < .5 ? deep : calm); f.secBody = body; f.secFoot = R() < .65 ? body : 'round'; f.secMouth = R() < .6 ? body : pick(['round', 'round', 'oval', 'square', 'mallow']); f.secSoft = r2(u(.08, .5)); f.secLow = r2(u(.12, .4)); f.secHigh = r2(u(.4, .75)); if (body !== 'pebble') w.push(SECTION_WORD[body]); if (R() < .45) f.twist = Math.round(u(20, 170) * (R() < .5 ? -1 : 1)); }
   let stack = false;
