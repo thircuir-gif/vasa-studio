@@ -1530,7 +1530,7 @@ const FORM_KEYS = [...IRR_KEYS, ...VC.RICH_KEYS, 'seed', 'height', 'width', 'dep
 const presetParams = (name) => { for (const g in PRESETS) if (PRESETS[g][name]) return PRESETS[g][name]; };
 const formFrom = (o) => { const r = {}; FORM_KEYS.forEach(k => r[k] = k === 'profile' ? D.profile.slice() : D[k]); Object.assign(r, JSON.parse(JSON.stringify(o))); return r; };
 
-let P = { ...D, ...formFrom(presetParams('Begonia vase')), name: 'Begonia vase', preset: 'Begonia vase', exportRes: 'std', adapt: 2 };
+let P = { ...D, ...formFrom(presetParams('Begonia vase')), name: 'Begonia vase', preset: 'Begonia vase', exportRes: 'fine', adapt: 2 };
 let view = 'porcelain';
 
 // ---------- sliders ----------
